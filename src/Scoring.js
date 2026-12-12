@@ -169,6 +169,20 @@ var PPScoring = (function () {
     return text === '' ? '' : text.split(' ')[0];
   }
 
+  /**
+   * Adult cohort from the form's "Age Group" answer: "YA" (Emerging Adult, 18-25)
+   * or "A" (Adult, 26 and older). Anything else is not guessed: a blank answer
+   * gives '' and an unrecognised one gives 'CHECK: <answer>'.
+   */
+  var COHORT_HEADER = 'PP Cohort';
+  function cohortFrom(value) {
+    var text = normalizeText(value).toLowerCase();
+    if (text === '') return '';
+    if (/^emerging\b/.test(text)) return 'YA';
+    if (/^adult\b/.test(text)) return 'A';
+    return 'CHECK: ' + normalizeText(value);
+  }
+
   /** Column headers written to the sheet, in order. */
   var OUTPUT_HEADERS = (function () {
     var headers = ['PP First Name'];
@@ -207,6 +221,8 @@ var PPScoring = (function () {
     LOW_MAX_SUM: LOW_MAX_SUM,
     MEDIUM_MAX_SUM: MEDIUM_MAX_SUM,
     OUTPUT_HEADERS: OUTPUT_HEADERS,
+    COHORT_HEADER: COHORT_HEADER,
+    cohortFrom: cohortFrom,
     levelForSum: levelForSum,
     normalizeText: normalizeText,
     locateItemColumns: locateItemColumns,

@@ -24,7 +24,7 @@ Owner: Peaceful Pathway, L.L.C. (per the developer handoff).
 | PDF report generation (`src/ReportDoc.js`, `src/ReportSheet.js`) | **Built, tested on fakes, and rehearsed in real Google** on the practice sheet `PLAYGROUND - fake data only`: nine fake rows gave nine PDFs (about 4 to 5 seconds each), each linked in `PP Report Link`. Placeholder template only; styling comes later. |
 | PDFs checked against her wording | Done (2026-12-09, by script, no code changed). All nine PDFs (Jordan, Maya, Sam, Alex, Riley, Edge, Tie, Fives, Ones) are word for word what the assembler builds from her workbook; the four with Worked Examples (Jordan, Maya, Alex, Riley) and Sam match her portrait text exactly. Fives and Ones assume all-5 and all-1 answer rows. |
 | Full automatic chain (submit, score, PDF) in one sheet | **Not yet run.** The practice sheet has no form linked (rows were pasted); `TRIGGER TEST - fake data` is linked to `TRIGGER TEST form - fake data` but only has the scorer. See "Next rehearsal". |
-| Adult form | Out of scope for now. |
+| Adult form | **Scoring ready, form not yet verified.** Same 100 items and key as students (checked against her adult scoring template and adult item bank: 0 differences). Adds a `PP Cohort` column (see "Adult version"). The adult form copy still has to be checked for a duplicate question before it can score. |
 | Deep Dives (60-item tests) | Out of scope for now. |
 
 Nothing in this repo touches any real form or student data. All testing used fake data.
@@ -81,9 +81,19 @@ How it works (all in the sheet's own Google account; built, not yet proven in re
 
 **Handing PDFs to students** is manual for now (Shelly or a teacher, from the folder or the link column); the code never emails or shares. Privacy rule from the handoff: share a report only with the person who took the test, keep data in the school or Peaceful Pathway Google account, and use no outside AI services or third-party tools on responses without Shelly's written approval.
 
-### 3. Later (not planned yet)
+### 3. Adult version (in progress)
 
-Adult form (same key; headers unchecked), Deep Dives, and percentile reporting once enough responses exist.
+- **Same code, separate sheet and form.** No new repo. Paste the same reports build into the adult response sheet's own script (each sheet has its own copy).
+- **Scoring and wording are the same as students.** Her handoff ("Audiences") says the same text is used for students, adults and staff; the adult key matches the student key item for item. Only the brand colour differs (adult blue `#014D86`); a designed template carries its own colours.
+- **Cutoffs are consistent.** Her adult template's instructions word them as 1.00 to 2.60, 2.61 to 3.40, 3.41 to 5.00; the handoff says below 2.65, 2.65 up to below 3.45, 3.45 and up. A trait average of 20 items moves in steps of 0.05, so both give the same level for every possible score (a test proves it). The code follows the handoff.
+- **Age groups.** Her adult form has an Age Group question (Emerging Adult 18 to 25, Adult 26 and older); both groups take the same form and get the same report. The scorer adds one column, `PP Cohort`: `YA` for Emerging Adult, `A` for Adult. A blank answer leaves it blank; an unrecognised one shows `CHECK: <answer>` and is never guessed. It appears only when the sheet has an `Age Group` column, so the student sheet is unchanged. It never affects scores or reports.
+- **Known form problem to fix before scoring.** The older adult response sheet (`PP Master OCEAN Adult`) lists "I often misjudge situations." twice (items 10 and 11), has "I warm up to new people quickly." at the end, and 101 question columns. The scorer refuses to guess and would mark every row `ERROR: duplicate header(s) for item(s): 10`. Fix: in a copy of the form, delete the duplicate so there are exactly 100 questions, then link the copy once.
+- **Steps:** fix the copied form; link once and revert the table style; paste the reports build and manifest; copy the three content tabs in (exact names); *Check setup* (expect 100 of 100, plus an Age Group line); install the trigger; set up the report folder and template; test with fake rows (all-5s, all-1s, one of each age group); apply Shelly's designed template later.
+- **Her designed template** (to be uploaded) is a mapping job: match each design area to a placeholder, build a Google Doc with the tags, rehearse on fake rows, then switch with the menu item.
+
+### 4. Later (not planned yet)
+
+Deep Dives, and percentile reporting once enough responses exist.
 
 ---
 
@@ -112,6 +122,7 @@ Scored columns are added after the last used column. Each header is found by nam
 | `PP Second Pair Key` | `O(H)+E(L)` |
 | `PP Closing Key` | `O(H)` |
 | `PP Scoring Status` | `OK`, or `ERROR: ...` with the reason |
+| `PP Cohort` | `YA` or `A` (adult form only; from the Age Group answer) |
 | `PP Report Link` | Link to the report PDF (only once reports are set up) |
 | `PP Report Status` | `PENDING`, `MAKING`, `OK`, `ERROR: ...` or `SKIPPED: scoring error` (only once reports are set up) |
 
@@ -149,7 +160,7 @@ Keys match the **Lookup Key** column of the handoff workbook's *Combination Port
 | `rehearsal/PP_Scorer_AllInOne.txt` | Scorer only: `Key.js`, `Scoring.js`, `Sheet.js` joined for pasting into one `Code.gs` (or attaching to email; Gmail blocks `.js`) |
 | `rehearsal/PP_Scorer_Reports_AllInOne.txt` | Scorer plus PDF reports: all six `src/` files joined in load order |
 | `tools/build-paste-files.sh` | Rebuilds both paste files from `src/` |
-| `test/` | 83 tests, run with `npm test` (Node 22 or later, no dependencies). The real-wording tests (`report.handoff.test.js`) are skipped, loudly, unless `test/fixtures/handoff.json` exists |
+| `test/` | 88 tests, run with `npm test` (Node 22 or later, no dependencies). The real-wording tests (`report.handoff.test.js`) are skipped, loudly, unless `test/fixtures/handoff.json` exists |
 
 The paste files are **generated from `src/`; edit `src/`, not those files.** To rebuild both:
 
@@ -172,6 +183,6 @@ tools/build-paste-files.sh
 
 ## How to resume
 
-1. Read this file, then run `npm test` (should show 83 passing; build the fixture first with `tools/make-fixture.py` so none are skipped).
+1. Read this file, then run `npm test` (should show 88 passing; build the fixture first with `tools/make-fixture.py` so none are skipped).
 2. The sources of truth are Shelly's handoff workbook (`PP_Feedback_Content_Developer_Handoff`: Read Me rules, Combination Portraits, Portrait Closings, Initial Test, Worked Examples) and `PP_Scoring_Template_v3` (Key Reference). Neither is in this repo.
 3. Next task: run the full-chain rehearsal (see "Next rehearsal"), get Shelly's layout decisions and sign-off on the untested portrait cases (three-way score ties, all-High or all-Low profiles), then the go-live checklist. Decide the Drive-permission question (full `drive` scope vs the narrower Advanced Drive design) before installing the reports build on real data.

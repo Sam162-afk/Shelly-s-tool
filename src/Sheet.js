@@ -34,6 +34,14 @@ function ppFindNameColumn_(header) {
   return -1;
 }
 
+/** The adult form's "Age Group" column (0-based), or -1 (the student form has none). */
+function ppFindAgeGroupColumn_(header) {
+  for (var c = 0; c < header.length; c++) {
+    if (PPScoring.normalizeText(header[c]).toLowerCase() === 'age group') { return c; }
+  }
+  return -1;
+}
+
 /** Plain-language description of a header problem, or '' when the headers are fine. */
 function ppSetupProblem_(layout) {
   var parts = [];
@@ -111,8 +119,14 @@ function ppScoreRows_(sheet, firstRow, lastRow) {
   if (lastRow < firstRow) { return { scored: 0, errors: 0 }; }
 
   var outCols = ppEnsureOutputColumns_(sheet);
+  // Adult form only: a PP Cohort column (YA or A) from the Age Group answer.
+  var cohortCol = 0;
+  if (ppFindAgeGroupColumn_(ppReadHeader_(sheet)) >= 0) {
+    cohortCol = ppEnsureColumns_(sheet, [PPScoring.COHORT_HEADER])[0];
+  }
   var lastCol = sheet.getLastColumn();
   var header = ppReadHeader_(sheet);
+  var ageCol = ppFindAgeGroupColumn_(header);
   var layout = PPScoring.locateItemColumns(header);
   var problem = ppSetupProblem_(layout);
   var nameCol = ppFindNameColumn_(header);
@@ -120,10 +134,12 @@ function ppScoreRows_(sheet, firstRow, lastRow) {
   var count = lastRow - firstRow + 1;
   var data = sheet.getRange(firstRow, 1, count, lastCol).getValues();
   var out = [];
+  var cohorts = [];
   var scored = 0;
   var errors = 0;
 
   data.forEach(function (row) {
+    cohorts.push([cohortCol > 0 && ageCol >= 0 && !ppIsBlankRow_(row) ? PPScoring.cohortFrom(row[ageCol]) : '']);
     if (ppIsBlankRow_(row)) {
       out.push(PPScoring.OUTPUT_HEADERS.map(function () { return ''; }));
       return;
@@ -145,6 +161,7 @@ function ppScoreRows_(sheet, firstRow, lastRow) {
   });
 
   ppWriteColumns_(sheet, firstRow, outCols, out);
+  if (cohortCol > 0) { ppWriteColumns_(sheet, firstRow, [cohortCol], cohorts); }
   return { scored: scored, errors: errors };
 }
 
@@ -167,6 +184,9 @@ function ppSetupReport_(header, triggerInstalled, reports) {
   lines.push('First-name column: ' + (ppFindNameColumn_(header) >= 0 ? 'found' : 'NOT found'));
   lines.push('Score columns present: ' + found + ' of ' + PPScoring.OUTPUT_HEADERS.length +
              (found === 0 ? ' (they are added on the first scoring run)' : ''));
+  if (ppFindAgeGroupColumn_(header) >= 0) {
+    lines.push('Age Group column: found (adds "' + PPScoring.COHORT_HEADER + '": YA or A)');
+  }
   lines.push('Auto-scoring trigger: ' + (triggerInstalled ? 'installed' : 'NOT installed'));
   if (reports) {
     lines.push('Report folder and template: ' + (reports.configured ? 'set up' : 'NOT set up (optional)'));
