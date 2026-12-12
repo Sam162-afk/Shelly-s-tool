@@ -8,9 +8,9 @@ Owner: Peaceful Pathway, L.L.C. (per the developer handoff).
 
 ---
 
-## Where we are (as of 2026-11-27)
+## Where we are (as of 2026-12-12)
 
-**Built, pushed, and proven on practice copies. Not yet connected to Shelly's real form.**
+**Built, pushed, and proven on practice copies in real Google (including PDF reports). Not yet connected to Shelly's real form.**
 
 | Piece | Status |
 |---|---|
@@ -21,11 +21,15 @@ Owner: Peaceful Pathway, L.L.C. (per the developer handoff).
 | Automatic trigger | Done on a practice copy. A fake response submitted through a copy of the student form was scored automatically within seconds and matched the expected keys. |
 | Installed on Shelly's real form/sheet | **Not done.** Needs Shelly's account (see "Going live"). |
 | Report assembler (`src/Report.js`) | Done and tested. Turns the scorer's keys into the report pieces using only Shelly's wording. Matches all five Worked Examples word for word; all 1,620 possible results resolve. |
-| PDF report generation (`src/ReportDoc.js`, `src/ReportSheet.js`) | **Built and tested against fake Google services only. Not yet run in real Google.** Template Doc to PDF, link in the row, automatic on submit (switchable). Needs a practice-copy rehearsal before going near real data (see "Report generation"). |
+| PDF report generation (`src/ReportDoc.js`, `src/ReportSheet.js`) | **Built, tested on fakes, and rehearsed in real Google** on the practice sheet `PLAYGROUND - fake data only`: nine fake rows gave nine PDFs (about 4 to 5 seconds each), each linked in `PP Report Link`. Placeholder template only; styling comes later. |
+| PDFs checked against her wording | Done (2026-12-09, by script, no code changed). All nine PDFs (Jordan, Maya, Sam, Alex, Riley, Edge, Tie, Fives, Ones) are word for word what the assembler builds from her workbook; the four with Worked Examples (Jordan, Maya, Alex, Riley) and Sam match her portrait text exactly. Fives and Ones assume all-5 and all-1 answer rows. |
+| Full automatic chain (submit, score, PDF) in one sheet | **Not yet run.** The practice sheet has no form linked (rows were pasted); `TRIGGER TEST - fake data` is linked to `TRIGGER TEST form - fake data` but only has the scorer. See "Next rehearsal". |
 | Adult form | Out of scope for now. |
 | Deep Dives (60-item tests) | Out of scope for now. |
 
 Nothing in this repo touches any real form or student data. All testing used fake data.
+
+**Still unverified in real Google:** Poppins rendering and the green headings in the PDF, page layout and page breaks with long text (styling is deliberately postponed until Shelly's layout), the daily document and run-time limits, and the permission prompt on Shelly's own account.
 
 ---
 
@@ -67,6 +71,16 @@ How it works (all in the sheet's own Google account; built, not yet proven in re
 
 **Not yet verified in real Google** (only fake services in tests): Poppins rendering in the exported PDF, `replaceText` keeping the template's formatting, PDF page layout with long texts, the daily document and run-time limits, `moveTo`/`makeCopy` behavior, and the permission prompt. Rehearse on a practice copy with fake rows: paste the report build, copy the three content tabs in, run *Set up report folder and template*, submit fake responses, open the PDFs and compare to the five Worked Examples.
 
+**Rehearsal results (2026-12-09).** In the practice sheet: menu *Set up report folder and template* worked, *Generate pending reports* made nine PDFs with no errors, each named `First name + last initial - Peaceful Pathway Report.pdf`, all private, in the folder `Peaceful Pathway Reports`. Two content tabs had a leading space in their names (` Initial Test`, ` Portrait Closings`); they must be named exactly as in her workbook. Deployment is not needed (container-bound script); menu items must be chosen separately (the *Check setup* dialog does nothing else).
+
+**Next rehearsal (full chain).** Either install the reports build in `TRIGGER TEST - fake data` (paste `rehearsal/PP_Scorer_Reports_AllInOne.txt`, use `appsscript.reports.json`, copy the three content tabs in, run *Set up report folder and template*, turn automatic reports on), then submit one fake response through `TRIGGER TEST form - fake data` and watch the link appear; or link a form to the practice sheet (form's Responses tab, *Link to Sheets*, *Select existing spreadsheet*; this adds a new tab such as `Form Responses 2`, which must be renamed so it is the one called `Form Responses 1`). The first route is cleaner. To open a linked form from its sheet: Tools, Manage form, Edit form or Go to live form. Do not reorder or edit the 100 questions.
+
+**Drive permission recommendation.** For real data, use a **dedicated Google account** that holds only this project (the form, the sheet, the report folder), with 2-Step Verification (passkeys or security keys preferred), a short editor list, restricted sharing, and as little data collected as possible. Because the `drive` scope is a grant to whoever can edit the script, isolating the account limits what it can reach. The narrower `drive.file` design stays an option only if forced.
+
+**Security conclusions (website and form).** If the form is embedded or linked from a website, responses still go straight to the nonprofit's Google account, not to the website host; the host choice does not change where data is stored. The real risk from a hacked site is that someone swaps the form link, so: 2-Step Verification with security keys on the host, registrar, email accounts and any repository; keep the page static; periodically check the form link; ideally share the direct Google Form link through the school's channel. Sheets *Tools, Notification settings* can email on changes or new form submissions; there is no built-in alert for edits to the form itself.
+
+**Handing PDFs to students** is manual for now (Shelly or a teacher, from the folder or the link column); the code never emails or shares. Privacy rule from the handoff: share a report only with the person who took the test, keep data in the school or Peaceful Pathway Google account, and use no outside AI services or third-party tools on responses without Shelly's written approval.
+
 ### 3. Later (not planned yet)
 
 Adult form (same key; headers unchecked), Deep Dives, and percentile reporting once enough responses exist.
@@ -78,6 +92,8 @@ Adult form (same key; headers unchecked), Deep Dives, and percentile reporting o
 - Is there a reason for the stray `Column 106` header and Birth Month appended at the end of the old master sheet? A freshly linked copy of the form does not produce either, so it looks like a leftover in that sheet, not a form problem. (The scorer ignores both.)
 - Her chat suggested 8 to 10 reverse-keyed Openness items; the key has 7 (O7 C8 E8 A9 N8). The key governs scoring and was not changed. Confirm that is intended.
 - Keep email and birth month in the sheet? Is the form final (freeze it once live)?
+- Which student fields to collect, retention and deletion plan, and any school data rules (FERPA, state law).
+- Who hands PDFs to students, and how.
 - Report layout: visual design only (the Read Me, Step 3, already lists the fields: trait name, definition, level, label, paragraph, Gifts, Growth Edge). Does she have a designed template?
 - Sign-off on unusual portrait cases her five examples do not cover (three-way ties, all one level, large gaps). A one-page review sheet for her to confirm is a good idea.
 
@@ -156,6 +172,6 @@ tools/build-paste-files.sh
 
 ## How to resume
 
-1. Read this file, then run `npm test` (should show 83 passing; build the fixture first so none are skipped).
+1. Read this file, then run `npm test` (should show 83 passing; build the fixture first with `tools/make-fixture.py` so none are skipped).
 2. The sources of truth are Shelly's handoff workbook (`PP_Feedback_Content_Developer_Handoff`: Read Me rules, Combination Portraits, Portrait Closings, Initial Test, Worked Examples) and `PP_Scoring_Template_v3` (Key Reference). Neither is in this repo.
-3. Next task: rehearse the reports build on a practice copy (fake rows only; see "Report generation"), get Shelly's layout decisions and sign-off on the untested portrait cases (three-way score ties, all-High or all-Low profiles), then the go-live checklist. Decide the Drive-permission question (full `drive` scope vs the narrower Advanced Drive design) before installing the reports build on real data.
+3. Next task: run the full-chain rehearsal (see "Next rehearsal"), get Shelly's layout decisions and sign-off on the untested portrait cases (three-way score ties, all-High or all-Low profiles), then the go-live checklist. Decide the Drive-permission question (full `drive` scope vs the narrower Advanced Drive design) before installing the reports build on real data.
