@@ -272,10 +272,23 @@ function ppReportsGenerate_(sheet, firstRow, lastRow) {
   }
 }
 
+/**
+ * Make Google show its permission prompt from the sheet's menu if the script has been given
+ * new permissions it was not yet approved for (the Slides permission, for example). Without
+ * this, a menu item can fail with "You do not have permission to call ..." and never ask.
+ * After approving, run the menu item again. Does nothing where the call is unavailable.
+ */
+function ppRequireAuth_() {
+  if (typeof ScriptApp !== 'undefined' && typeof ScriptApp.requireAllScopes === 'function') {
+    ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
+  }
+}
+
 /* ---------- menu actions ---------- */
 
 /** Menu: create the (private) report folder and the placeholder template. Safe to repeat. */
 function setUpReports() {
+  ppRequireAuth_();
   var ui = SpreadsheetApp.getUi();
   var props = PropertiesService.getDocumentProperties();
   var lines = [];
@@ -303,6 +316,7 @@ function setUpReports() {
 
 /** Menu: point reports at a designed template Doc (paste its link). */
 function chooseReportTemplate() {
+  ppRequireAuth_();
   var ui = SpreadsheetApp.getUi();
   var answer = ui.prompt('Use a different report template',
     'Paste the link to the template (a Google Doc or Google Slides deck). It may only use the placeholders listed in the README.',
@@ -346,6 +360,7 @@ function toggleAutoReports() {
 
 /** Menu: make every report that is still PENDING (and retry ones that failed). */
 function generatePendingReports() {
+  ppRequireAuth_();
   var ui = SpreadsheetApp.getUi();
   var sheet = ppGetResponsesSheet_();
   var lastRow = sheet.getLastRow();

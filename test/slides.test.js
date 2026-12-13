@@ -148,3 +148,21 @@ test('slides: the version label follows the adult Age Group; an unrecognised gro
   assert.match(text(3), /Adults \(26\+\)/);
   assert.match(cell(sheet, 4, 'PP Report Status'), /^ERROR: Age group not recognised/);
 });
+
+test('menu items ask Google for any missing permission first, so the prompt appears from the sheet', () => {
+  const { g } = setup();
+  const asked = [];
+  globalThis.ScriptApp = { AuthMode: { FULL: 'FULL' }, requireAllScopes: (m) => asked.push(m) };
+  try {
+    g.promptAnswer = null;
+    sheetFns.chooseReportTemplate();
+    sheetFns.generatePendingReports();
+    sheetFns.setUpReports();
+    assert.deepStrictEqual(asked, ['FULL', 'FULL', 'FULL']);
+    // if approval is still missing Google ends the run there: nothing else happens
+    globalThis.ScriptApp.requireAllScopes = () => { throw new Error('Authorization is required'); };
+    g.alerts.length = 0;
+    assert.throws(() => sheetFns.chooseReportTemplate(), /Authorization is required/);
+    assert.strictEqual(g.alerts.length, 0);
+  } finally { delete globalThis.ScriptApp; }
+});
