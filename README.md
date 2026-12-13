@@ -8,7 +8,7 @@ Owner: Peaceful Pathway, L.L.C. (per the developer handoff).
 
 ---
 
-## Where we are (as of 2026-12-12)
+## Where we are (as of 2026-12-13)
 
 **Built, pushed, and proven on practice copies in real Google (including PDF reports). Not yet connected to Shelly's real form.**
 
@@ -88,7 +88,20 @@ How it works (all in the sheet's own Google account; built, not yet proven in re
 - **Cutoffs are consistent.** Her adult template's instructions word them as 1.00 to 2.60, 2.61 to 3.40, 3.41 to 5.00; the handoff says below 2.65, 2.65 up to below 3.45, 3.45 and up. A trait average of 20 items moves in steps of 0.05, so both give the same level for every possible score (a test proves it). The code follows the handoff.
 - **Age groups.** Her adult form has an Age Group question (Emerging Adult 18 to 25, Adult 26 and older); both groups take the same form and get the same report. The scorer adds one column, `PP Cohort`: `YA` for Emerging Adult, `A` for Adult. A blank answer leaves it blank; an unrecognised one shows `CHECK: <answer>` and is never guessed. It appears only when the sheet has an `Age Group` column, so the student sheet is unchanged. It never affects scores or reports.
 - **Known form problem to fix before scoring.** The older adult response sheet (`PP Master OCEAN Adult`) lists "I often misjudge situations." twice (items 10 and 11), has "I warm up to new people quickly." at the end, and 101 question columns. The scorer refuses to guess and would mark every row `ERROR: duplicate header(s) for item(s): 10`. Fix: in a copy of the form, delete the duplicate so there are exactly 100 questions, then link the copy once.
-- **Steps:** fix the copied form; link once and revert the table style; paste the reports build and manifest; copy the three content tabs in (exact names); *Check setup* (expect 100 of 100, plus an Age Group line); install the trigger; set up the report folder and template; test with fake rows (all-5s, all-1s, one of each age group); apply Shelly's designed template later.
+**Adult setup, step by step** (do the code and menu steps on a computer; the form, linking, testing and checking can be done on a phone). Use fake data only until the go-live checklist is done.
+
+1. **Fix the form (on a copy).** Open `PP Adult OCEAN test` (owned by Shelly, so view it, then make a copy: three-dot menu, *Make a copy*). In the copy, make sure "I often misjudge situations." appears **once** and "I warm up to new people quickly." appears **once**, so there are exactly **100** scored questions. Do not reorder or reword the questions (keep the form's *Shuffle question order* OFF).
+2. **Link it once.** In the copy's *Responses* tab, click the green Sheets icon, *Create a new spreadsheet*. Every link makes a **new tab** (Google never reuses one), so link only once. If a second tab appears (`Form Responses 2`), delete the unused one and rename the live one to exactly `Form Responses 1` (the menu items look for that name).
+3. **Remove the purple table style.** Click once inside the table, then *Format, Revert to unformatted data*. Never *Delete table*. (If the option is missing, you clicked outside the table.)
+4. **Install the code.** *Extensions, Apps Script*. Paste all of `rehearsal/PP_Scorer_Reports_AllInOne.txt` into `Code.gs` (replace what is there). In *Project Settings* turn on *Show "appsscript.json"* and replace its contents with `appsscript.reports.json`. Save. Reload the sheet. (No *Deploy* step is needed; the script is bound to the sheet.)
+5. **Copy in the wording.** Copy the three content tabs from the handoff workbook into the adult sheet, named **exactly** `Initial Test`, `Combination Portraits`, `Portrait Closings` (no leading or trailing spaces). Edit wording there, never in code.
+6. **Check setup.** Menu *Peaceful Pathway, Check setup*. Expect: `Answer columns found: 100 of 100`, first-name column found, an `Age Group column: found` line. Fix anything else before continuing. Approve the permission prompt when asked (*Advanced, Go to ... (unsafe), Allow*; normal for your own unverified script).
+7. **Turn on auto-scoring.** *Peaceful Pathway, Install auto-scoring trigger*. Confirm in *Extensions, Apps Script, Triggers* that a form-submit trigger is listed.
+8. **Set up reports.** *Peaceful Pathway, Set up report folder and template*, then *Turn automatic reports on or off* (it is off after setup; the menu says which state you switched to).
+9. **Test with fake responses** through the form's link (use *Preview*): at least one all-5s, one all-1s, one Emerging Adult and one Adult. Within about 10 seconds the new row gets `PP` columns, scores, `PP Cohort` (`YA` or `A`) and, within a minute, a `PP Report Link`. Open the PDFs and compare with the expected scores. If nothing appears, check *Apps Script, Executions* for an error. Re-score all rows only works on the tab named `Form Responses 1`.
+10. **Clean up.** Delete the test rows and PDFs, and turn off *Accepting responses* on practice forms.
+11. **Apply Shelly's designed template** when she supplies it (see below), rehearse on fake rows, then switch with *Use a different report template*.
+12. **Before real responses:** the go-live security checklist in section 1 (2-Step Verification or passkeys, dedicated account, restricted sharing, short editor list, collect less, retention plan, school data rules).
 - **Her designed template** (to be uploaded) is a mapping job: match each design area to a placeholder, build a Google Doc with the tags, rehearse on fake rows, then switch with the menu item.
 
 ### 4. Later (not planned yet)
@@ -180,6 +193,12 @@ tools/build-paste-files.sh
 - **First name** is the text before the first space ("Mary Anne K." gives "Mary").
 - **Table styling.** Google applies a purple "table" style to a newly linked sheet. Use *Revert to unformatted data*, never *Delete table*. Hiding the 100 answer columns makes the scored columns easier to read; hidden columns still score.
 - **Practice artifacts** in Drive (fake data only; trash when finished): `PLAYGROUND - fake data only`, `TRIGGER TEST - fake data`, and the copied test form (turn off "Accepting responses").
+
+## Where we left off (2026-12-13)
+
+- Practice sheet `PLAYGROUND - fake data only`: old tab renamed `OLD`, the live linked tab is `Form Responses 1` (purple table style still to be reverted). Whether its trigger and automatic reports are on, and whether the full submit-to-PDF chain has run in one sheet, are **not confirmed**. `TRIGGER TEST - fake data` has the scorer only.
+- Adult: the form copy still needs its duplicate question removed; nothing adult has been run in real Google. The `PP Cohort` column is built and tested on fakes only.
+- Shelly's designed report template has not arrived yet (it will be uploaded for mapping to the placeholders).
 
 ## How to resume
 
