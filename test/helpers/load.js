@@ -28,6 +28,7 @@ module.exports = {
     installTrigger: globalThis.installTrigger,
     onOpen: globalThis.onOpen,
     setUpReports: globalThis.setUpReports,
+    approveReportPermissions: globalThis.approveReportPermissions,
     chooseReportTemplate: globalThis.chooseReportTemplate,
     toggleAutoReports: globalThis.toggleAutoReports,
     generatePendingReports: globalThis.generatePendingReports,

@@ -165,11 +165,11 @@ test('install trigger replaces any old scoring trigger and leaves other triggers
   assert.deepStrictEqual(log.triggers, ['handleFormSubmit']);
 });
 
-test('menu has the three scoring items, then the four report items', () => {
+test('menu has the three scoring items, then the report items (permission approval first)', () => {
   const log = installFakes(masterSheet([]));
   sheetFns.onOpen();
   assert.deepStrictEqual(log.menu.map((m) => m[2]), ['rescoreAllRows', 'checkSetup', 'installTrigger',
-    'setUpReports', 'chooseReportTemplate', 'toggleAutoReports', 'generatePendingReports']);
+    'approveReportPermissions', 'setUpReports', 'chooseReportTemplate', 'toggleAutoReports', 'generatePendingReports']);
 });
 
 test('setup check reports what it finds without changing the sheet', () => {

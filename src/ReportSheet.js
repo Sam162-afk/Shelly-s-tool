@@ -274,6 +274,20 @@ function ppReportsGenerate_(sheet, firstRow, lastRow) {
 
 /* ---------- menu actions ---------- */
 
+/**
+ * Menu: make Google show its permission prompt for everything the reports build needs
+ * (Drive, Docs, Slides). Run it once per sheet, right after pasting the code; if Google
+ * asks, approve, then choose this item again. Kept separate from the other menu items so a
+ * problem with it can never block them.
+ */
+function approveReportPermissions() {
+  ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
+  var ui = SpreadsheetApp.getUi();
+  ui.alert('Permissions approved',
+    'This script has every permission it needs. You can now use the other report menu items.',
+    ui.ButtonSet.OK);
+}
+
 /** Menu: create the (private) report folder and the placeholder template. Safe to repeat. */
 function setUpReports() {
   var ui = SpreadsheetApp.getUi();

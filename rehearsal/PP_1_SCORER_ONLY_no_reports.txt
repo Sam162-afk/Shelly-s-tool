@@ -663,6 +663,7 @@ function onOpen() {
     .addItem('Install auto-scoring trigger', 'installTrigger');
   if (typeof setUpReports === 'function') {
     menu.addSeparator()
+      .addItem('Approve permissions (run once)', 'approveReportPermissions')
       .addItem('Set up report folder and template', 'setUpReports')
       .addItem('Use a different report template', 'chooseReportTemplate')
       .addItem('Turn automatic reports on or off', 'toggleAutoReports')
