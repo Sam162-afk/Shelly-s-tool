@@ -198,10 +198,36 @@ tools/build-paste-files.sh
 
 - Practice sheet `PLAYGROUND - fake data only`: old tab renamed `OLD`, the live linked tab is `Form Responses 1` (purple table style still to be reverted). Whether its trigger and automatic reports are on, and whether the full submit-to-PDF chain has run in one sheet, are **not confirmed**. `TRIGGER TEST - fake data` has the scorer only.
 - Adult: the form copy still needs its duplicate question removed; nothing adult has been run in real Google. The `PP Cohort` column is built and tested on fakes only.
-- Shelly's designed report template has not arrived yet (it will be uploaded for mapping to the placeholders).
+- Shelly's designed report has arrived (2026-12-13) and it changes the plan. See "Open problem: the final report design" below. Nothing for it has been built.
+
+## Open problem: the final report design (2026-12-13)
+
+**Problem.** Shelly's final design (a "Sam Build Package": `BRIEF_FOR_SAM.md`, two sample PDFs, logos, fonts, and `reference/build.py` with dummy "Jordan M." text) is a graphic 4-page report, not flowing text. The current PDF step (copy a Google Doc template, replace `{{...}}`, export) cannot reproduce it, and the goal is that the sheet generates the report **automatically and exactly** ("all one thing").
+
+**What the design is.**
+- Two brands, same layout: Peaceful Pathway (`#1F5C3E` / `#3F86C7`, peacefulpathway.us) and Ride Your Wave! (`#014D86` / `#6B3FA0`, rideyourwave.us). Three version labels on page 1: `Students (Grades 11 and 12)`, `Emerging Adults (18-25)`, `Adults (26+)`.
+- Letter size, always 4 pages. Page 1: logo, title, "Prepared for First L. | label | date", gradient rule, Welcome box, How to Read This, a three-segment bar per trait. Pages 2 to 4: two traits per page (Neuroticism alone on page 4), each with a coloured left bar, level pill, italic essence line, bell curve with a dot (dot x = 118/280/430 of 560 for Low/Medium/High), level headline, paragraph, Your Gifts (tinted box) and Growth Edge (outlined box). Page 4 ends with the "What Makes You, You" portrait box, "This is Just the Beginning" and one note line. Footer on every page: name, brand report name, site, Page X of 4.
+- Fonts: Comfortaa (headings), Didact Gothic (body), Delius (portrait only), embedded. Never "Emotional Sensitivity"; always Neuroticism. No counselor, therapy or trusted-adult sentence.
+- Her reference renders HTML with headless Chromium (Playwright `page.pdf`). Her brief says to run locally or on a private system, never log names or scores, keep data out of the repo, and keep the Google Sheet as master.
+
+**Text mapping (no new wording needed).** Essence line = `X_DEFINITION`, level headline = `X_LABEL`, paragraph = `X_PARAGRAPH`, boxes = `X_GIFTS` and `X_GROWTH_EDGE`, portrait = `PORTRAIT`, Welcome name = `FIRST_NAME`. Her cutoffs (Low up to 2.60, Medium 2.61 to 3.40, High 3.41 and up) give the same levels as the code's (<2.65, <3.45) for every possible 20-item average, so nothing changes there.
+
+**Options considered.**
+1. *Google Doc template (current method)*: stays in the sheet and automatic, but cannot do the bell curves with a dot, rounded pills and boxes, the three-segment bars or fit control. An approximation only; rejected because it must be exact.
+2. *Google Slides template filled by the script* (recommended first): free, automatic, data stays in Google. Fixed pages, shapes, images, Google Fonts, dot moved per level, exported to PDF by the existing pipeline. Very close but not guaranteed identical (default corner radius only, no auto-flow so text size would be set by length, and rendering can only be checked in a real Google account by comparing the PDF with her samples). Shelly has Slides files in her Drive (`Sam - Feedback sheet`, `*PP Color Palette & Logos`) that may be design drafts; not opened.
+3. *Separate local renderer (B)*: a command-line tool built from her reference. Exact, free, but manual (export the scored sheet and the three wording tabs as CSV, run it, upload the PDFs) and student data leaves Google for a private computer, which Shelly would need to approve.
+4. *Small hosted service called by the sheet*: exact and automatic, but needs a Google Cloud project with billing, and a privacy review. Ruled out unless paid hosting is accepted.
+
+**Decision so far.** Paid hosting is off the table. Build option 2 first and compare it against her samples; add option 3 only if Shelly needs pixel-exact final copies. Choosing 2 does not block 3.
+
+**Questions to answer before building.**
+1. Which brand goes with which audience? (Assumed: Peaceful Pathway for students, Ride Your Wave! for adults, from the adult blue.) Her brief lists two brands and three versions without pairing them.
+2. Is `Students (Grades 11 and 12)` the only student label, or do other grades need their own?
+3. Report date: when the PDF is made, or when the form was submitted?
+4. File name: her pattern is `FirstName LastInitial - [Brand] Self-Discovery Report.pdf`; the current code names it `... - Peaceful Pathway Report.pdf`. Switch to hers?
 
 ## How to resume
 
 1. Read this file, then run `npm test` (should show 88 passing; build the fixture first with `tools/make-fixture.py` so none are skipped).
 2. The sources of truth are Shelly's handoff workbook (`PP_Feedback_Content_Developer_Handoff`: Read Me rules, Combination Portraits, Portrait Closings, Initial Test, Worked Examples) and `PP_Scoring_Template_v3` (Key Reference). Neither is in this repo.
-3. Next task: run the full-chain rehearsal (see "Next rehearsal"), get Shelly's layout decisions and sign-off on the untested portrait cases (three-way score ties, all-High or all-Low profiles), then the go-live checklist. Decide the Drive-permission question (full `drive` scope vs the narrower Advanced Drive design) before installing the reports build on real data.
+3. Next task: decide the report design route (see "Open problem: the final report design"), then run the full-chain rehearsal (see "Next rehearsal"), get Shelly's layout decisions and sign-off on the untested portrait cases (three-way score ties, all-High or all-Low profiles), then the go-live checklist. Decide the Drive-permission question (full `drive` scope vs the narrower Advanced Drive design) before installing the reports build on real data.
