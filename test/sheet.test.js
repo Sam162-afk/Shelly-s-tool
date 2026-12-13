@@ -183,7 +183,7 @@ test('setup check reports what it finds without changing the sheet', () => {
   assert.strictEqual(sheet.getLastColumn(), 108);
 });
 
-test('no file makes network requests or sends email; only ReportDoc.js may touch Drive or Docs', () => {
+test('no file makes network requests or sends email; only ReportDoc.js may touch Drive, Docs or Slides', () => {
   const fs = require('fs');
   const files = fs.readdirSync(require('path').join(__dirname, '..', 'src')).filter((f) => f.endsWith('.js'));
   assert.deepStrictEqual(files.sort(), ['Key.js', 'Report.js', 'ReportDoc.js', 'ReportSheet.js', 'Scoring.js', 'Sheet.js']);
@@ -191,7 +191,7 @@ test('no file makes network requests or sends email; only ReportDoc.js may touch
     const code = fs.readFileSync(require('path').join(__dirname, '..', 'src', f), 'utf8')
       .split('\n').filter((l) => !/^\s*(\*|\/\/|\/\*)/.test(l)).join('\n');
     const banned = ['UrlFetchApp', 'MailApp', 'GmailApp', 'fetch(', 'XMLHttpRequest'];
-    if (f !== 'ReportDoc.js') banned.push('DocumentApp', 'DriveApp');
+    if (f !== 'ReportDoc.js') banned.push('DocumentApp', 'DriveApp', 'SlidesApp');
     for (const word of banned) {
       assert.ok(!code.includes(word), f + ' must not use ' + word);
     }

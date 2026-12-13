@@ -23,6 +23,7 @@ Owner: Peaceful Pathway, L.L.C. (per the developer handoff).
 | Report assembler (`src/Report.js`) | Done and tested. Turns the scorer's keys into the report pieces using only Shelly's wording. Matches all five Worked Examples word for word; all 1,620 possible results resolve. |
 | PDF report generation (`src/ReportDoc.js`, `src/ReportSheet.js`) | **Built, tested on fakes, and rehearsed in real Google** on the practice sheet `PLAYGROUND - fake data only`: nine fake rows gave nine PDFs (about 4 to 5 seconds each), each linked in `PP Report Link`. Placeholder template only; styling comes later. |
 | PDFs checked against her wording | Done (2026-12-09, by script, no code changed). All nine PDFs (Jordan, Maya, Sam, Alex, Riley, Edge, Tie, Fives, Ones) are word for word what the assembler builds from her workbook; the four with Worked Examples (Jordan, Maya, Alex, Riley) and Sam match her portrait text exactly. Fives and Ones assume all-5 and all-1 answer rows. |
+| Designed Slides report (`src/ReportDoc.js`, `tools/slides-template/`) | **Built and tested on fakes; not yet run in real Google.** The report template is now a Google Slides deck with `{{...}}` text and tagged shapes. The script copies it, keeps only the curve and bar shapes for each trait's level, sizes the portrait box to its text, fills the text, exports a PDF. A Doc template still works. Local checks: 703 real scored reports (all 243 level combinations, 400 random, 60 ties) rendered in LibreOffice with her fonts: 0 overflows. Placeholder decks for both brands are in Sam's Drive. After a real round trip through Google, all 34 tagged shapes and 40 tokens survived. See "Slides template". |
 | Full automatic chain (submit, score, PDF) in one sheet | **Not yet run.** The practice sheet has no form linked (rows were pasted); `TRIGGER TEST - fake data` is linked to `TRIGGER TEST form - fake data` but only has the scorer. See "Next rehearsal". |
 | Adult form | **Scoring ready, form not yet verified.** Same 100 items and key as students (checked against her adult scoring template and adult item bank: 0 differences). Adds a `PP Cohort` column (see "Adult version"). The adult form copy still has to be checked for a duplicate question before it can score. |
 | Deep Dives (60-item tests) | Out of scope for now. |
@@ -173,7 +174,7 @@ Keys match the **Lookup Key** column of the handoff workbook's *Combination Port
 | `rehearsal/PP_1_SCORER_ONLY_no_reports.txt` | Scorer only: `Key.js`, `Scoring.js`, `Sheet.js` joined for pasting into one `Code.gs` (or attaching to email; Gmail blocks `.js`) |
 | `rehearsal/PP_2_SCORER_PLUS_PDF_REPORTS.txt` | Scorer plus PDF reports: all six `src/` files joined in load order |
 | `tools/build-paste-files.sh` | Rebuilds both paste files from `src/` |
-| `test/` | 88 tests, run with `npm test` (Node 22 or later, no dependencies). The real-wording tests (`report.handoff.test.js`) are skipped, loudly, unless `test/fixtures/handoff.json` exists |
+| `test/` | 95 tests, run with `npm test` (Node 22 or later, no dependencies). The real-wording tests (`report.handoff.test.js`) are skipped, loudly, unless `test/fixtures/handoff.json` exists |
 
 The paste files are **generated from `src/`; edit `src/`, not those files.** To rebuild both:
 
@@ -226,8 +227,17 @@ tools/build-paste-files.sh
 3. Report date: when the PDF is made, or when the form was submitted?
 4. File name: her pattern is `FirstName LastInitial - [Brand] Self-Discovery Report.pdf`; the current code names it `... - Peaceful Pathway Report.pdf`. Switch to hers?
 
+## Slides template (decided 2026-12-13, built, not yet run in real Google)
+
+Chosen route: option 2 (Google Slides filled by the script). `tools/slides-template/make_template.py <pp|ryw> <Sam Build Package> out.pptx` builds the placeholder deck from Shelly's reference layout (upload it to Drive; it converts to Slides); `make_curves.js` renders her bell curves (dot in place) as pictures. Brand = which template the sheet points to (adult sheet uses the Ride Your Wave! deck).
+- **Tags.** Shapes the code moves or deletes carry Alt text Description tags: `pp:curve:<trait>:<level>`, `pp:seg:<trait>:<level>` (15 each), `pp:portrait:box`, `pp:end:title`, `pp:end:text`, `pp:end:note`. A missing tag stops the run with a clear message. Extra tokens: `{{NAME_INITIAL}}`, `{{VERSION}}` (Students (Grades 11 and 12) / Emerging Adults (18-25) / Adults (26+), by `PP Cohort`), `{{DATE}}` (day the PDF is made).
+- **Portrait box** height = estimate from text length (58 characters a line), measured generous: never below the real need for all 703 test portraits; the blocks below move with it. File name now `Name - Peaceful Pathway Self-Discovery Report.pdf`.
+- **Permissions.** The reports manifest adds the `presentations` scope.
+- **Known limits.** Fixed boxes (sized for her longest text; short text leaves empty tint, mostly the Gifts box); Slides may wrap lines a little differently than Chromium; Ride Your Wave! file-name suffix is still the Peaceful Pathway one. Assumptions flagged: Peaceful Pathway for students, Ride Your Wave! for adults, date = day made.
+- **Next:** install the reports build in a practice sheet, paste the Slides link in *Use a different report template*, run fake rows, open the PDFs (zoom in; the Slides editor preview looks softer than the PDF), compare with her samples.
+
 ## How to resume
 
-1. Read this file, then run `npm test` (should show 88 passing; build the fixture first with `tools/make-fixture.py` so none are skipped).
+1. Read this file, then run `npm test` (should show 95 passing; build the fixture first with `tools/make-fixture.py` so none are skipped).
 2. The sources of truth are Shelly's handoff workbook (`PP_Feedback_Content_Developer_Handoff`: Read Me rules, Combination Portraits, Portrait Closings, Initial Test, Worked Examples) and `PP_Scoring_Template_v3` (Key Reference). Neither is in this repo.
 3. Next task: decide the report design route (see "Open problem: the final report design"), then run the full-chain rehearsal (see "Next rehearsal"), get Shelly's layout decisions and sign-off on the untested portrait cases (three-way score ties, all-High or all-Low profiles), then the go-live checklist. Decide the Drive-permission question (full `drive` scope vs the narrower Advanced Drive design) before installing the reports build on real data.

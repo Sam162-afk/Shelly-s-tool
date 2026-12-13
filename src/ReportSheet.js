@@ -86,17 +86,37 @@ function ppReportInputColumns_(header) {
     secondPairKey: need('PP Second Pair Key'),
     closingKey: need('PP Closing Key'),
     levels: {},
-    name: ppFindNameColumn_(header)
+    name: ppFindNameColumn_(header),
+    cohort: header.indexOf('PP Cohort')   // adult sheets only; -1 if the sheet has none
   };
   PPScoring.TRAITS.forEach(function (t) { cols.levels[t] = need('PP ' + t + ' Level'); });
   return cols;
 }
 
-function ppPdfName_(nameCell, firstName) {
+/** The name as printed on the report and in the file name (the sheet's name field, e.g. "Jordan R."). */
+function ppDisplayName_(nameCell, firstName) {
   var name = String(nameCell === null || nameCell === undefined ? '' : nameCell)
     .replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
   if (name === '') { name = firstName; }
-  return name.slice(0, 100) + PP_REPORT.PDF_NAME_SUFFIX;
+  return name.slice(0, 100);
+}
+
+function ppPdfName_(nameCell, firstName) {
+  return ppDisplayName_(nameCell, firstName) + PP_REPORT.PDF_NAME_SUFFIX;
+}
+
+/** Version label for page 1. Sheets with a PP Cohort column use it; an unrecognised value is never guessed. */
+function ppVersionLabel_(cohortIndex, cohortCell) {
+  var labels = PP_REPORT.VERSION_LABELS;
+  if (cohortIndex < 0) { return labels.DEFAULT; }
+  var cohort = String(cohortCell === null || cohortCell === undefined ? '' : cohortCell).trim();
+  if (cohort === 'YA' || cohort === 'A') { return labels[cohort]; }
+  throw new Error('Age group not recognised (PP Cohort is "' + cohort + '"), so the version label cannot be chosen');
+}
+
+/** Report date: the day the PDF is made, written like "December 9, 2026". */
+function ppReportDate_() {
+  return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'MMMM d, yyyy');
 }
 
 /* ---------- status flow ---------- */
@@ -211,7 +231,13 @@ function ppGenerateReports_(sheet, firstRow, lastRow, opts) {
         closingKey: item.row[idx.closingKey]
       });
       var nameCell = idx.name >= 0 ? item.row[idx.name] : '';
-      var made = ppRenderPdf_(report, ppPdfName_(nameCell, firstName), settings.templateId, settings.folderId);
+      var display = ppDisplayName_(nameCell, firstName);
+      var extras = {
+        nameInitial: display,
+        version: ppVersionLabel_(idx.cohort, idx.cohort >= 0 ? item.row[idx.cohort] : ''),
+        date: ppReportDate_()
+      };
+      var made = ppRenderPdf_(report, display + PP_REPORT.PDF_NAME_SUFFIX, settings.templateId, settings.folderId, extras);
       var oldLink = String(item.row[linkCol - 1] || '');
       ppWriteColumns_(sheet, item.number, [linkCol, statusCol], [[made.url, 'OK']]);
       if (oldLink !== '' && oldLink !== made.url) { ppTrashByUrl_(oldLink, settings.folderId); }
@@ -279,7 +305,7 @@ function setUpReports() {
 function chooseReportTemplate() {
   var ui = SpreadsheetApp.getUi();
   var answer = ui.prompt('Use a different report template',
-    'Paste the link to the template Google Doc. It may only use the placeholders listed in the README.',
+    'Paste the link to the template (a Google Doc or Google Slides deck). It may only use the placeholders listed in the README.',
     ui.ButtonSet.OK_CANCEL);
   if (answer.getSelectedButton() !== ui.Button.OK) { return; }
   var match = /[-\w]{25,}/.exec(answer.getResponseText());

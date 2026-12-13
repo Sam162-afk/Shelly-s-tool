@@ -43,7 +43,7 @@ test('set up creates a private folder and a placeholder template that only uses 
   // every placeholder is present, and the only static words are her two column names
   const texts = template.paras.map((p) => p.text);
   for (const name of PPReport.placeholderNames()) {
-    if (name.startsWith('{{FIRST_NAME') || /^\{\{(OPENING|MAIN_PAIR_TEXT|SECOND_PAIR_TEXT|CLOSING)\}\}$/.test(name)) continue;
+    if (PPReport.EXTRA_TOKENS.includes(name) || name.startsWith('{{FIRST_NAME') || /^\{\{(OPENING|MAIN_PAIR_TEXT|SECOND_PAIR_TEXT|CLOSING)\}\}$/.test(name)) continue;
     assert.ok(texts.includes(name), 'template is missing ' + name);
   }
   const staticWords = texts.filter((t) => !t.startsWith('{{'));
@@ -72,7 +72,7 @@ test('a submitted response gets scored, then a PDF made in the folder and linked
   assert.strictEqual(status(sheet, 2), 'OK');
   const pdf = fileIn(g, link(sheet, 2));
   assert.strictEqual(pdf.kind, 'pdf');
-  assert.strictEqual(pdf.name, 'Jordan R. - Peaceful Pathway Report.pdf');
+  assert.strictEqual(pdf.name, 'Jordan R. - Peaceful Pathway Self-Discovery Report.pdf');
   assert.strictEqual(pdf.parent, g.live('folder')[0].id);
   assert.deepStrictEqual(sheet.getRange(2, 1, 1, 108).getValues(), answersBefore); // answers untouched
 
@@ -136,7 +136,7 @@ test('a row that cannot be scored is skipped, and the good rows around it still 
   assert.deepStrictEqual([2, 3, 4].map((r) => status(sheet, r)), ['OK', 'SKIPPED: scoring error', 'OK']);
   assert.strictEqual(link(sheet, 3), '');
   assert.strictEqual(g.live('pdf').length, 2);
-  assert.strictEqual(fileIn(g, link(sheet, 4)).name, 'Maya P. - Peaceful Pathway Report.pdf');
+  assert.strictEqual(fileIn(g, link(sheet, 4)).name, 'Maya P. - Peaceful Pathway Self-Discovery Report.pdf');
   assert.match(fileIn(g, link(sheet, 4)).text, /TXT\|PORTRAIT\|A\(M\)\+C\(H\)/);
 });
 

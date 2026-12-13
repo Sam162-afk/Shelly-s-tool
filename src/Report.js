@@ -256,10 +256,14 @@ var PPReport = (function () {
     ['PARAGRAPH', 'paragraph'], ['GIFTS', 'gifts'], ['GROWTH_EDGE', 'growthEdge']
   ];
 
+  // Not wording: the participant's display name, the version label and the report date.
+  // They come from the sheet, not from Shelly's content tabs (see ReportSheet.js).
+  var EXTRA_TOKENS = ['{{NAME_INITIAL}}', '{{VERSION}}', '{{DATE}}'];
+
   /** Every placeholder a template may use. */
   function placeholderNames() {
     var names = ['{{FIRST_NAME}}', '{{OPENING}}', '{{MAIN_PAIR_TEXT}}', '{{SECOND_PAIR_TEXT}}',
-                 '{{CLOSING}}', '{{PORTRAIT}}'];
+                 '{{CLOSING}}', '{{PORTRAIT}}'].concat(EXTRA_TOKENS);
     PPScoring.TRAITS.forEach(function (code) {
       TRAIT_FIELDS.forEach(function (f) { names.push('{{' + code + '_' + f[0] + '}}'); });
     });
@@ -267,7 +271,7 @@ var PPReport = (function () {
   }
 
   /** Map each placeholder to its text for one assembled report. Text is passed through unchanged. */
-  function placeholders(report) {
+  function placeholders(report, extras) {
     var map = {
       '{{FIRST_NAME}}': report.firstName,
       '{{OPENING}}': report.portrait.opening,
@@ -279,6 +283,11 @@ var PPReport = (function () {
     report.traits.forEach(function (t) {
       TRAIT_FIELDS.forEach(function (f) { map['{{' + t.code + '_' + f[0] + '}}'] = t[f[1]]; });
     });
+    if (extras) {
+      map['{{NAME_INITIAL}}'] = extras.nameInitial;
+      map['{{VERSION}}'] = extras.version;
+      map['{{DATE}}'] = extras.date;
+    }
     return map;
   }
 
@@ -303,6 +312,7 @@ var PPReport = (function () {
     OPENING_SUFFIX: OPENING_SUFFIX,
     parseContent: parseContent,
     assemble: assemble,
+    EXTRA_TOKENS: EXTRA_TOKENS,
     placeholderNames: placeholderNames,
     placeholders: placeholders,
     findPlaceholders: findPlaceholders,

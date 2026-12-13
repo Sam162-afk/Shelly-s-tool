@@ -7,7 +7,12 @@
  * the working copy. It adds no wording: the only static text it ever writes is in the
  * placeholder template below ("Gifts" and "Growth Edge", Shelly's own column names).
  *
- * Needs the broader Drive and Docs permissions listed in appsscript.reports.json.
+ * A template may be a Google Doc (plain flowing text) or a Google Slides deck (the designed
+ * 4-page report). A Slides template carries the same {{PLACEHOLDER}} text plus a few tagged
+ * shapes (see "Slides template" below); the code only swaps text, deletes the curve and
+ * bar shapes that do not match each level, and resizes the portrait box. It adds no wording.
+ *
+ * Needs the broader Drive, Docs and Slides permissions listed in appsscript.reports.json.
  */
 var PP_REPORT = {
   LINK_HEADER: 'PP Report Link',
@@ -17,7 +22,10 @@ var PP_REPORT = {
   PROP_AUTO: 'PP_REPORT_AUTO',
   FOLDER_NAME: 'Peaceful Pathway Reports',
   TEMPLATE_NAME: 'PP Report Template (placeholders)',
-  PDF_NAME_SUFFIX: ' - Peaceful Pathway Report',
+  PDF_NAME_SUFFIX: ' - Peaceful Pathway Self-Discovery Report',
+  // Version label printed on page 1 of a designed template (Shelly's brief). Adult sheets
+  // pick by the PP Cohort column (YA / A); sheets without one use the student label.
+  VERSION_LABELS: { DEFAULT: 'Students (Grades 11 and 12)', YA: 'Emerging Adults (18-25)', A: 'Adults (26+)' },
   // Stop starting new reports after this long so one run stays inside Apps Script's
   // 6-minute limit; anything left stays PENDING for "Generate pending reports".
   TIME_BUDGET_MS: 270000,
@@ -118,10 +126,80 @@ function ppBuildTemplate_(folderId) {
   return id;
 }
 
-/** Unrecognised {{...}} tokens in a template Doc (typos that would print literally). */
+/* ---------- Slides template ---------- */
+
+// Shapes the code moves or deletes are found by their Alt text "Description" (Slide: right
+// click the shape, Alt text, Description), which must read exactly one of these tags.
+//   pp:curve:<O|C|E|A|N>:<Low|Medium|High>   bell-curve picture with the dot already placed
+//   pp:seg:<O|C|E|A|N>:<Low|Medium|High>     the coloured bar segment on page 1
+//   pp:portrait:box                          the tinted "What Makes You, You" box
+//   pp:end:title, pp:end:text, pp:end:note   the three blocks under it (they move with the box)
+// For each trait only the shapes matching that trait's level are kept.
+var PP_SLIDES = {
+  MIME: 'application/vnd.google-apps.presentation',
+  TAG: 'pp:',
+  PT_PER_IN: 72,
+  // Portrait box height is estimated from the text length (Apps Script cannot measure text):
+  // generous on purpose, so the box is never too small. Tested against every real portrait.
+  CHARS_PER_LINE: 58,
+  LINE_IN: 0.275,
+  PAD_IN: 0.92,
+  MIN_IN: 1.7
+};
+
+function ppIsSlides_(fileId) {
+  return DriveApp.getFileById(fileId).getMimeType() === PP_SLIDES.MIME;
+}
+
+function ppRequiredTags_() {
+  var tags = ['pp:portrait:box', 'pp:end:title', 'pp:end:text', 'pp:end:note'];
+  PPScoring.TRAITS.forEach(function (t) {
+    PPReport.LEVELS.forEach(function (l) { tags.push('pp:curve:' + t + ':' + l, 'pp:seg:' + t + ':' + l); });
+  });
+  return tags;
+}
+
+/** Every page element of the deck, with its tag (or ''), in one list. */
+function ppSlidesElements_(pres) {
+  var out = [];
+  pres.getSlides().forEach(function (slide) {
+    slide.getPageElements().forEach(function (el) {
+      var d = String(el.getDescription() || '').trim();
+      out.push({ el: el, tag: d.indexOf(PP_SLIDES.TAG) === 0 ? d : '' });
+    });
+  });
+  return out;
+}
+
+function ppSlidesText_(pres) {
+  var text = [];
+  ppSlidesElements_(pres).forEach(function (item) {
+    if (item.el.getPageElementType() === SlidesApp.PageElementType.SHAPE) {
+      text.push(item.el.asShape().getText().asString());
+    }
+  });
+  return text.join('\n');
+}
+
+/** Box height in points for a portrait of this length. */
+function ppPortraitHeightPoints_(text) {
+  var lines = Math.max(1, Math.ceil(String(text).length / PP_SLIDES.CHARS_PER_LINE));
+  var inches = Math.max(PP_SLIDES.MIN_IN, PP_SLIDES.PAD_IN + lines * PP_SLIDES.LINE_IN);
+  return inches * PP_SLIDES.PT_PER_IN;
+}
+
+/** Problems in a template Doc or Slides deck: unknown {{tokens}} and (Slides) missing tagged shapes. */
 function ppTemplateProblems_(templateId) {
-  var doc = DocumentApp.openById(templateId);
-  return PPReport.unknownPlaceholders(doc.getBody().getText());
+  if (!ppIsSlides_(templateId)) {
+    var doc = DocumentApp.openById(templateId);
+    return PPReport.unknownPlaceholders(doc.getBody().getText());
+  }
+  var pres = SlidesApp.openById(templateId);
+  var problems = PPReport.unknownPlaceholders(ppSlidesText_(pres));
+  var have = {};
+  ppSlidesElements_(pres).forEach(function (item) { if (item.tag) { have[item.tag] = true; } });
+  ppRequiredTags_().forEach(function (tag) { if (!have[tag]) { problems.push('missing shape "' + tag + '"'); } });
+  return problems;
 }
 
 /* ---------- rendering ---------- */
@@ -131,26 +209,71 @@ function ppTemplateProblems_(templateId) {
  * the folder, trash the working copy. Returns { id, url }. Throws (and leaves nothing
  * behind but a trashed copy) if anything goes wrong or a placeholder is left unfilled.
  */
-function ppRenderPdf_(report, pdfName, templateId, folderId) {
+function ppRenderPdf_(report, pdfName, templateId, folderId, extras) {
   var folder = DriveApp.getFolderById(folderId);
+  var slides = ppIsSlides_(templateId);
   var copy = DriveApp.getFileById(templateId).makeCopy('PP working copy - delete me', folder);
   var copyId = copy.getId();
   try {
-    var doc = DocumentApp.openById(copyId);
-    var body = doc.getBody();
-    var values = PPReport.placeholders(report);
-    Object.keys(values).forEach(function (token) { ppReplaceLiteral_(body, token, values[token]); });
-    var leftover = PPReport.findPlaceholders(body.getText());
-    if (leftover.length > 0) {
-      throw new Error('The template still has unfilled placeholder(s): ' + leftover.slice(0, 5).join(', '));
+    var values = PPReport.placeholders(report, extras);
+    if (slides) {
+      ppFillSlides_(SlidesApp.openById(copyId), report, values);
+    } else {
+      var doc = DocumentApp.openById(copyId);
+      var body = doc.getBody();
+      Object.keys(values).forEach(function (token) { ppReplaceLiteral_(body, token, values[token]); });
+      var leftover = PPReport.findPlaceholders(body.getText());
+      if (leftover.length > 0) {
+        throw new Error('The template still has unfilled placeholder(s): ' + leftover.slice(0, 5).join(', '));
+      }
+      doc.saveAndClose();
     }
-    doc.saveAndClose();
     var blob = DriveApp.getFileById(copyId).getAs('application/pdf').setName(pdfName + '.pdf');
     var file = folder.createFile(blob);
     return { id: file.getId(), url: file.getUrl() };
   } finally {
     try { DriveApp.getFileById(copyId).setTrashed(true); } catch (ignore) { /* already gone */ }
   }
+}
+
+/**
+ * Fill one Slides copy: keep only the curve and bar shapes for each trait's level, size the
+ * portrait box to its text, swap every placeholder for its text, refuse if any {{token}}
+ * is left. Pure text swaps: wording is passed through unchanged.
+ */
+function ppFillSlides_(pres, report, values) {
+  var items = ppSlidesElements_(pres);
+  var level = {};
+  report.traits.forEach(function (t) { level[t.code] = t.level; });
+  var seen = {};
+  items.forEach(function (item) {
+    var m = /^pp:(curve|seg):([OCEAN]):(Low|Medium|High)$/.exec(item.tag);
+    if (m) {
+      seen[item.tag] = true;
+      if (level[m[2]] !== m[3]) { item.el.remove(); }
+    }
+  });
+  var missing = ppRequiredTags_().filter(function (tag) {
+    return /^pp:(curve|seg):/.test(tag) ? !seen[tag] : !items.some(function (i) { return i.tag === tag; });
+  });
+  if (missing.length > 0) {
+    throw new Error('The template is missing tagged shape(s): ' + missing.slice(0, 5).join(', '));
+  }
+  var byTag = {};
+  items.forEach(function (i) { if (i.tag) { byTag[i.tag] = i.el; } });
+  var box = byTag['pp:portrait:box'];
+  var oldHeight = box.getHeight();
+  var newHeight = ppPortraitHeightPoints_(report.portrait.text);
+  box.setHeight(newHeight);
+  ['pp:end:title', 'pp:end:text', 'pp:end:note'].forEach(function (tag) {
+    byTag[tag].setTop(byTag[tag].getTop() + (newHeight - oldHeight));
+  });
+  Object.keys(values).forEach(function (token) { pres.replaceAllText(token, String(values[token]), true); });
+  var leftover = PPReport.findPlaceholders(ppSlidesText_(pres));
+  if (leftover.length > 0) {
+    throw new Error('The template still has unfilled placeholder(s): ' + leftover.slice(0, 5).join(', '));
+  }
+  pres.saveAndClose();
 }
 
 /**

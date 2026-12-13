@@ -28,10 +28,10 @@ class FakeGoogle {
       setName(n) { f.name = n; return this; },
       setTrashed(t) { f.trashed = t; return this; },
       moveTo(folder) { f.parent = folder.getId(); return this; },
-      getMimeType: () => (f.kind === 'pdf' ? 'application/pdf' : 'application/vnd.google-apps.document'),
+      getMimeType: () => (f.kind === 'pdf' ? 'application/pdf' : f.kind === 'slides' ? 'application/vnd.google-apps.presentation' : 'application/vnd.google-apps.document'),
       getParents() { const list = f.parent ? [{ getId: () => f.parent }] : []; let i = 0; return { hasNext: () => i < list.length, next: () => list[i++] }; },
       makeCopy(name, folder) {
-        return g.fileApi(g.add({ ...f, id: g.id('doc'), name, paras: f.paras.map((p) => ({ ...p })), parent: folder.getId(), trashed: false }));
+        return g.fileApi(g.add({ ...f, id: g.id('doc'), name, paras: (f.paras || []).map((p) => ({ ...p })), els: (f.els || []).map((e) => ({ ...e })), parent: folder.getId(), trashed: false }));
       },
       getAs() {
         const blob = { name: f.name, text: g.docText(f), setName(n) { this.name = n; return this; } };
@@ -49,7 +49,30 @@ class FakeGoogle {
       }
     };
   }
-  docText(f) { return f.paras.map((p) => p.text).join('\n'); }
+  docText(f) { return f.kind === 'slides' ? this.slidesText(f) : f.paras.map((p) => p.text).join('\n'); }
+  slidesText(f) { return f.els.filter((e) => !e.removed && e.text !== undefined).map((e) => e.text).join('\n'); }
+  // A Slides deck is a list of elements: { tag, text?, top, height, removed? }. A "PDF" keeps what is left.
+  slidesApi(f) {
+    const g = this;
+    const wrap = (e) => ({
+      getDescription: () => e.tag || '',
+      getPageElementType: () => (e.text !== undefined ? 'SHAPE' : 'IMAGE'),
+      asShape: () => ({ getText: () => ({ asString: () => e.text }) }),
+      remove() { e.removed = true; },
+      getHeight: () => e.height, setHeight(h) { e.height = h; return this; },
+      getTop: () => e.top, setTop(t) { e.top = t; return this; }
+    });
+    return {
+      getId: () => f.id,
+      getSlides: () => [{ getPageElements: () => f.els.filter((e) => !e.removed).map(wrap) }],
+      replaceAllText(find, repl) {
+        if (g.failSlidesReplace) throw new Error('Service error: Slides');
+        f.els.forEach((e) => { if (e.text !== undefined) e.text = e.text.split(find).join(repl); });
+        return 1;
+      },
+      saveAndClose() {}
+    };
+  }
   docApi(f) {
     const g = this;
     const body = {
@@ -86,6 +109,16 @@ class FakeGoogle {
       getFolderById: (id) => g.folderApi(g.files.get(id)),
       getFileById: (id) => { if (!g.files.has(id)) throw new Error('No item with the given ID'); return g.fileApi(g.files.get(id)); }
     };
+    globalThis.SlidesApp = {
+      PageElementType: { SHAPE: 'SHAPE', IMAGE: 'IMAGE' },
+      openById: (id) => {
+        const f = g.files.get(id);
+        if (!f || f.kind !== 'slides') throw new Error('Presentation is missing (perhaps it was deleted, or you do not have read access?)');
+        return g.slidesApi(f);
+      }
+    };
+    globalThis.Utilities = { formatDate: () => 'December 9, 2026' };
+    globalThis.Session = { getScriptTimeZone: () => 'America/Chicago' };
     globalThis.DocumentApp = {
       Attribute: { FONT_FAMILY: 'FONT_FAMILY', FONT_SIZE: 'FONT_SIZE', BOLD: 'BOLD', ITALIC: 'ITALIC', FOREGROUND_COLOR: 'FOREGROUND_COLOR' },
       create: (name) => g.docApi(g.add({ id: g.id('doc'), name, kind: 'doc', paras: [], parent: 'root', trashed: false })),

@@ -130,7 +130,7 @@ test('end to end: each Worked Example submitted as a form response yields a PDF 
     const lines = pdf.text.split('\n');
     assert.strictEqual(lines[lines.length - 1], expected, name + ' portrait');
     assert.ok(!pdf.text.includes('{{'), name);
-    assert.strictEqual(pdf.name, name + ' X. - Peaceful Pathway Report.pdf');
+    assert.strictEqual(pdf.name, name + ' X. - Peaceful Pathway Self-Discovery Report.pdf');
     // trait sections come first, in O, C, E, A, N order, with her wording
     assert.strictEqual(lines[0], 'Openness to Experience');
     assert.strictEqual(lines[9], 'Conscientiousness');
