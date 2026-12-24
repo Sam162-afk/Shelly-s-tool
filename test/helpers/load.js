@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const FILES = ['Key.js', 'Scoring.js', 'Report.js', 'ReportDoc.js', 'ReportSheet.js', 'Sheet.js'];
+const FILES = ['Key.js', 'Norms.js', 'Scoring.js', 'Report.js', 'ReportDoc.js', 'ReportSheet.js', 'Sheet.js'];
 
 for (const file of FILES) {
   const full = path.join(__dirname, '..', '..', 'src', file);
@@ -16,7 +16,9 @@ module.exports = {
   PPScoring: globalThis.PPScoring,
   PPReport: globalThis.PPReport,
   PP_REPORT: globalThis.PP_REPORT,
-  PP_ITEMS: globalThis.PP_ITEMS,
+  PP_TESTS: globalThis.PP_TESTS,
+  PP_NORMS: globalThis.PP_NORMS,
+  PP_LEVEL_SENTENCES: globalThis.PP_LEVEL_SENTENCES,
   PP_CONFIG: globalThis.PP_CONFIG,
   sheetFns: {
     ensureOutputColumns: globalThis.ppEnsureOutputColumns_,

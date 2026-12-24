@@ -85,11 +85,16 @@ function ppReportInputColumns_(header) {
     mainPairKey: need('PP Main Pair Key'),
     secondPairKey: need('PP Second Pair Key'),
     closingKey: need('PP Closing Key'),
+    test: need('PP Test'),
     levels: {},
+    scores: {},
     name: ppFindNameColumn_(header),
     cohort: header.indexOf('PP Cohort')   // adult sheets only; -1 if the sheet has none
   };
-  PPScoring.TRAITS.forEach(function (t) { cols.levels[t] = need('PP ' + t + ' Level'); });
+  PPScoring.TRAITS.forEach(function (t) {
+    cols.levels[t] = need('PP ' + t + ' Level');
+    cols.scores[t] = need('PP ' + t + ' Score');
+  });
   return cols;
 }
 
@@ -101,14 +106,26 @@ function ppDisplayName_(nameCell, firstName) {
   return name.slice(0, 100);
 }
 
-function ppPdfName_(nameCell, firstName) {
-  return ppDisplayName_(nameCell, firstName) + PP_REPORT.PDF_NAME_SUFFIX;
+/** Brand (student = Ride Your Wave!, adult = Peaceful Pathway) for the test this row was scored with. */
+function ppBrandFor_(testId) {
+  var test = PPScoring.testById(String(testId));
+  if (!test) { throw new Error('Test not recognised (PP Test is "' + testId + '"), so the report brand cannot be chosen'); }
+  return PP_REPORT.BRANDS[test.version];
 }
 
-/** Version label for page 1. Sheets with a PP Cohort column use it; an unrecognised value is never guessed. */
-function ppVersionLabel_(cohortIndex, cohortCell) {
+function ppPdfName_(nameCell, firstName, testId) {
+  return ppDisplayName_(nameCell, firstName) + ppBrandFor_(testId).pdfSuffix;
+}
+
+/**
+ * Version label for page 1. Student tests have their own label; adult sheets with a
+ * PP Cohort column use it; an unrecognised cohort value is never guessed.
+ */
+function ppVersionLabel_(cohortIndex, cohortCell, testId) {
   var labels = PP_REPORT.VERSION_LABELS;
-  if (cohortIndex < 0) { return labels.DEFAULT; }
+  var test = PPScoring.testById(String(testId));
+  if (test && test.version === 'student') { return labels.STUDENT; }
+  if (cohortIndex < 0) { return labels.ADULT; }
   var cohort = String(cohortCell === null || cohortCell === undefined ? '' : cohortCell).trim();
   if (cohort === 'YA' || cohort === 'A') { return labels[cohort]; }
   throw new Error('Age group not recognised (PP Cohort is "' + cohort + '"), so the version label cannot be chosen');
@@ -221,11 +238,17 @@ function ppGenerateReports_(sheet, firstRow, lastRow, opts) {
     }
     try {
       var levels = {};
-      PPScoring.TRAITS.forEach(function (t) { levels[t] = item.row[idx.levels[t]]; });
+      var scores = {};
+      PPScoring.TRAITS.forEach(function (t) {
+        levels[t] = item.row[idx.levels[t]];
+        scores[t] = Number(item.row[idx.scores[t]]);
+      });
+      var testId = item.row[idx.test];
       var firstName = String(item.row[idx.firstName]);
       var report = PPReport.assemble(content, {
         firstName: firstName,
         levels: levels,
+        scores: scores,
         mainPairKey: item.row[idx.mainPairKey],
         secondPairKey: item.row[idx.secondPairKey],
         closingKey: item.row[idx.closingKey]
@@ -234,10 +257,10 @@ function ppGenerateReports_(sheet, firstRow, lastRow, opts) {
       var display = ppDisplayName_(nameCell, firstName);
       var extras = {
         nameInitial: display,
-        version: ppVersionLabel_(idx.cohort, idx.cohort >= 0 ? item.row[idx.cohort] : ''),
+        version: ppVersionLabel_(idx.cohort, idx.cohort >= 0 ? item.row[idx.cohort] : '', testId),
         date: ppReportDate_()
       };
-      var made = ppRenderPdf_(report, display + PP_REPORT.PDF_NAME_SUFFIX, settings.templateId, settings.folderId, extras);
+      var made = ppRenderPdf_(report, display + ppBrandFor_(testId).pdfSuffix, settings.templateId, settings.folderId, extras);
       var oldLink = String(item.row[linkCol - 1] || '');
       ppWriteColumns_(sheet, item.number, [linkCol, statusCol], [[made.url, 'OK']]);
       if (oldLink !== '' && oldLink !== made.url) { ppTrashByUrl_(oldLink, settings.folderId); }

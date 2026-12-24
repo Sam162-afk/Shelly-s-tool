@@ -42,14 +42,23 @@ function ppFindAgeGroupColumn_(header) {
   return -1;
 }
 
+/** Question numbers for a message: the first few, then "and N more". */
+function ppNumberList_(numbers) {
+  var shown = numbers.slice(0, 8).join(', ');
+  return numbers.length > 8 ? shown + ', and ' + (numbers.length - 8) + ' more' : shown;
+}
+
 /** Plain-language description of a header problem, or '' when the headers are fine. */
 function ppSetupProblem_(layout) {
   var parts = [];
-  if (layout.missing.length > 0) {
-    parts.push('form headers do not match the answer key; missing item(s): ' + layout.missing.join(', '));
+  if (layout.missing.length === layout.test.items.length) {
+    parts.push('none of the form\'s question headers match a Peaceful Pathway test');
+  } else if (layout.missing.length > 0) {
+    parts.push('form headers do not match the question list for "' + layout.test.label +
+               '"; missing question(s): ' + ppNumberList_(layout.missing));
   }
   if (layout.duplicates.length > 0) {
-    parts.push('duplicate header(s) for item(s): ' + layout.duplicates.join(', '));
+    parts.push('duplicate header(s) for question(s): ' + ppNumberList_(layout.duplicates));
   }
   return parts.join('; ');
 }
@@ -127,7 +136,7 @@ function ppScoreRows_(sheet, firstRow, lastRow) {
   var lastCol = sheet.getLastColumn();
   var header = ppReadHeader_(sheet);
   var ageCol = ppFindAgeGroupColumn_(header);
-  var layout = PPScoring.locateItemColumns(header);
+  var layout = PPScoring.detectTest(header);
   var problem = ppSetupProblem_(layout);
   var nameCol = ppFindNameColumn_(header);
 
@@ -152,7 +161,7 @@ function ppScoreRows_(sheet, firstRow, lastRow) {
     }
     try {
       var answers = layout.columns.map(function (c) { return row[c]; });
-      out.push(PPScoring.outputValues(PPScoring.score(answers), firstName));
+      out.push(PPScoring.outputValues(PPScoring.score(answers, layout.test), firstName));
       scored++;
     } catch (err) {
       out.push(PPScoring.errorValues(firstName, err.message));
@@ -175,12 +184,14 @@ function ppGetResponsesSheet_() {
 
 /** Text for the "Check setup" dialog. Does not change the sheet. */
 function ppSetupReport_(header, triggerInstalled, reports) {
-  var layout = PPScoring.locateItemColumns(header);
+  var layout = PPScoring.detectTest(header);
+  var total = layout.test.items.length;
   var found = PPScoring.OUTPUT_HEADERS.filter(function (h) { return header.indexOf(h) >= 0; }).length;
   var lines = [];
-  lines.push('Answer columns found: ' + (100 - layout.missing.length) + ' of 100');
-  if (layout.missing.length > 0) { lines.push('  Missing items: ' + layout.missing.join(', ')); }
-  if (layout.duplicates.length > 0) { lines.push('  Duplicate items: ' + layout.duplicates.join(', ')); }
+  lines.push('Test recognised: ' + layout.test.label);
+  lines.push('Answer columns found: ' + (total - layout.missing.length) + ' of ' + total);
+  if (layout.missing.length > 0) { lines.push('  Missing questions: ' + ppNumberList_(layout.missing)); }
+  if (layout.duplicates.length > 0) { lines.push('  Duplicate questions: ' + ppNumberList_(layout.duplicates)); }
   lines.push('First-name column: ' + (ppFindNameColumn_(header) >= 0 ? 'found' : 'NOT found'));
   lines.push('Score columns present: ' + found + ' of ' + PPScoring.OUTPUT_HEADERS.length +
              (found === 0 ? ' (they are added on the first scoring run)' : ''));

@@ -6,11 +6,15 @@
  * The one string that does not come from a tab is the opening pattern from Read Me
  * Step 4e: "[First name], here's what makes you, you."
  *
- * Rules implemented (Read Me, Steps 3 and 4):
+ * Rules implemented (Read Me, Steps 3 and 4, and Shelly's Dec 23 update package):
  *   - Step 3: for O, C, E, A, N in that order: trait name, definition, level, label,
  *     paragraph, Gifts, Growth Edge (tab: Initial Test).
  *   - Step 4e: portrait = opening + main pair text + second pair text + closing line,
  *     joined by single spaces. "Do not add, rewrite, or generate any other text."
+ *   - Update package: the tabs hold wording for three levels, so Very Low reads the Low
+ *     row and Very High the High row. The score and the five-level name come from the
+ *     scorer. Very High and Very Low also get one sentence (from level_sentences.csv, via
+ *     Norms.js) in front of the trait's paragraph; the other levels get none.
  *
  * Nothing is guessed. A missing tab column, a missing or duplicate row, an empty text
  * cell or an unknown key throws an Error that says what is wrong.
@@ -199,8 +203,8 @@ var PPReport = (function () {
 
   /**
    * Assemble one report from scorer output.
-   * input: { firstName, levels: {O,C,E,A,N: 'Low'|'Medium'|'High'},
-   *          mainPairKey, secondPairKey, closingKey }
+   * input: { firstName, levels: {O,C,E,A,N: 'Very Low'|'Low'|'Medium'|'High'|'Very High'},
+   *          scores: {O,C,E,A,N: whole numbers}, mainPairKey, secondPairKey, closingKey }
    * Returns { firstName, traits: [...in O,C,E,A,N order], portrait: { opening,
    *   mainPair, secondPair, closing, text } }. Throws if anything is missing.
    */
@@ -212,18 +216,29 @@ var PPReport = (function () {
 
     var traits = PPScoring.TRAITS.map(function (code) {
       var level = input.levels ? input.levels[code] : undefined;
-      if (LEVELS.indexOf(level) === -1) {
-        throw new Error('Level for ' + code + ' must be Low, Medium or High (got "' + level + '")');
+      if (PPScoring.SCORE_LEVELS.indexOf(level) === -1) {
+        throw new Error('Level for ' + code + ' must be Very Low, Low, Medium, High or Very High (got "' + level + '")');
       }
+      var score = input.scores ? input.scores[code] : undefined;
+      if (typeof score !== 'number' || score !== Math.floor(score)) {
+        throw new Error('Score for ' + code + ' must be a whole number (got "' + score + '")');
+      }
+      var band = PPScoring.bandFor(level);
+      var note = Object.prototype.hasOwnProperty.call(PP_LEVEL_SENTENCES, level) ? PP_LEVEL_SENTENCES[level] : '';
       var trait = content.traits[code];
-      var texts = trait.levels[level];
+      var texts = trait.levels[band];
       return {
         code: code,
         name: trait.name,
         definition: trait.definition,
         level: level,
+        band: band,
+        score: score,
+        scoreLevel: score + ', ' + level,
+        levelNote: note,
         label: texts.label,
-        paragraph: texts.paragraph,
+        // The Very High / Very Low sentence goes right before the main paragraph.
+        paragraph: note === '' ? texts.paragraph : note + ' ' + texts.paragraph,
         gifts: texts.gifts,
         growthEdge: texts.growthEdge
       };
@@ -252,7 +267,8 @@ var PPReport = (function () {
   // Per-trait placeholders look like {{O_NAME}}, {{C_GROWTH_EDGE}}. Trait order is fixed
   // (O, C, E, A, N), so a template simply has five blocks.
   var TRAIT_FIELDS = [
-    ['NAME', 'name'], ['DEFINITION', 'definition'], ['LEVEL', 'level'], ['LABEL', 'label'],
+    ['NAME', 'name'], ['DEFINITION', 'definition'], ['LEVEL', 'level'], ['SCORE', 'score'],
+    ['SCORE_LEVEL', 'scoreLevel'], ['LABEL', 'label'],
     ['PARAGRAPH', 'paragraph'], ['GIFTS', 'gifts'], ['GROWTH_EDGE', 'growthEdge']
   ];
 
@@ -281,7 +297,7 @@ var PPReport = (function () {
       '{{PORTRAIT}}': report.portrait.text
     };
     report.traits.forEach(function (t) {
-      TRAIT_FIELDS.forEach(function (f) { map['{{' + t.code + '_' + f[0] + '}}'] = t[f[1]]; });
+      TRAIT_FIELDS.forEach(function (f) { map['{{' + t.code + '_' + f[0] + '}}'] = String(t[f[1]]); });
     });
     if (extras) {
       map['{{NAME_INITIAL}}'] = extras.nameInitial;

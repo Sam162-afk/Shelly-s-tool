@@ -22,10 +22,14 @@ var PP_REPORT = {
   PROP_AUTO: 'PP_REPORT_AUTO',
   FOLDER_NAME: 'Peaceful Pathway Reports',
   TEMPLATE_NAME: 'PP Report Template (placeholders)',
-  PDF_NAME_SUFFIX: ' - Peaceful Pathway Self-Discovery Report',
+  // Student tests are Ride Your Wave! (blue); adult tests are Peaceful Pathway (green).
+  BRANDS: {
+    student: { name: 'Ride Your Wave!', color: '#014D86', pdfSuffix: ' - Ride Your Wave! Self-Discovery Report' },
+    adult: { name: 'Peaceful Pathway', color: '#1F5C3E', pdfSuffix: ' - Peaceful Pathway Self-Discovery Report' }
+  },
   // Version label printed on page 1 of a designed template (Shelly's brief). Adult sheets
   // pick by the PP Cohort column (YA / A); sheets without one use the student label.
-  VERSION_LABELS: { DEFAULT: 'Students (Grades 11 and 12)', YA: 'Emerging Adults (18-25)', A: 'Adults (26+)' },
+  VERSION_LABELS: { STUDENT: 'Students (Grades 11 and 12)', ADULT: 'Adults', YA: 'Emerging Adults (18-25)', A: 'Adults (26+)' },
   // Stop starting new reports after this long so one run stays inside Apps Script's
   // 6-minute limit; anything left stays PENDING for "Generate pending reports".
   TIME_BUDGET_MS: 270000,
@@ -96,7 +100,7 @@ function ppTemplateParagraphs_() {
     var p = function (field) { return '{{' + code + '_' + field + '}}'; };
     paragraphs.push([p('NAME'), 'traitName']);
     paragraphs.push([p('DEFINITION'), 'definition']);
-    paragraphs.push([p('LEVEL'), 'level']);
+    paragraphs.push([p('SCORE_LEVEL'), 'level']);
     paragraphs.push([p('LABEL'), 'label']);
     paragraphs.push([p('PARAGRAPH'), 'body']);
     paragraphs.push([PP_REPORT.LABEL_GIFTS, 'subheading']);
@@ -130,11 +134,12 @@ function ppBuildTemplate_(folderId) {
 
 // Shapes the code moves or deletes are found by their Alt text "Description" (Slide: right
 // click the shape, Alt text, Description), which must read exactly one of these tags.
-//   pp:curve:<O|C|E|A|N>:<Low|Medium|High>   bell-curve picture with the dot already placed
-//   pp:seg:<O|C|E|A|N>:<Low|Medium|High>     the coloured bar segment on page 1
+//   pp:curve:<O|C|E|A|N>                     the bell-curve picture (no dot in it)
+//   pp:dot:<O|C|E|A|N>                       the dot; the code moves it to (score - 20) / 60 across the curve
+//   pp:seg:<O|C|E|A|N>:<Very Low|Low|Medium|High|Very High>   the coloured segment of the page-1 bar
 //   pp:portrait:box                          the tinted "What Makes You, You" box
 //   pp:end:title, pp:end:text, pp:end:note   the three blocks under it (they move with the box)
-// For each trait only the shapes matching that trait's level are kept.
+// For each trait only the bar segment matching its level is kept.
 var PP_SLIDES = {
   MIME: 'application/vnd.google-apps.presentation',
   TAG: 'pp:',
@@ -144,8 +149,60 @@ var PP_SLIDES = {
   CHARS_PER_LINE: 58,
   LINE_IN: 0.275,
   PAD_IN: 0.92,
-  MIN_IN: 1.7
+  MIN_IN: 1.7,
+  // The bell curve is drawn in a 560 x 64 box (tools/slides-template/make_curves.js). The dot
+  // follows the curve's own outline so it always sits on the line, never floats above it.
+  CURVE_W: 560,
+  CURVE_H: 64,
+  DOT_DROP: 0,       // the dot's centre sits on the line (raise or lower it here)
+  SCORE_AT_LEFT: 20, // a score of 20 or less sits at the left end of the curve
+  SCORE_SPAN: 60,    // ... and 80 or more at the right end; 50 is the middle
+  CURVE_START: [[0, 60], [50, 60], [80, 55], [130, 45], [180, 31], [200, 10], [280, 8]]
 };
+
+/** Share (0 to 1) of the way across the curve for a score. Clamped, so 20 or less is 0 and 80 or more is 1. */
+function ppDotFraction_(score) {
+  var f = (Number(score) - PP_SLIDES.SCORE_AT_LEFT) / PP_SLIDES.SCORE_SPAN;
+  return Math.min(1, Math.max(0, f));
+}
+
+/** Height of the curve's outline (in its 560 x 64 box, measured from the top) at a horizontal position. */
+function ppCurveY_(x) {
+  var w = PP_SLIDES.CURVE_W;
+  var px = x > w / 2 ? w - x : x;   // the curve is symmetric
+  var c = PP_SLIDES.CURVE_START;
+  var segments = [[c[0], c[1], c[2], c[3]], [c[3], c[4], c[5], c[6]]];
+  for (var s = 0; s < segments.length; s++) {
+    var b = segments[s];
+    if (px >= b[0][0] && px <= b[3][0]) {
+      var lo = 0, hi = 1;
+      for (var i = 0; i < 40; i++) {
+        var t = (lo + hi) / 2;
+        var u = 1 - t;
+        var bx = u * u * u * b[0][0] + 3 * u * u * t * b[1][0] + 3 * u * t * t * b[2][0] + t * t * t * b[3][0];
+        if (bx < px) { lo = t; } else { hi = t; }
+      }
+      var t2 = (lo + hi) / 2, u2 = 1 - t2;
+      return u2 * u2 * u2 * b[0][1] + 3 * u2 * u2 * t2 * b[1][1] + 3 * u2 * t2 * t2 * b[2][1] + t2 * t2 * t2 * b[3][1];
+    }
+  }
+  return c[0][1];
+}
+
+/**
+ * Where to put a dot (its centre) on a curve picture, in points. The dot stays fully inside
+ * the curve: its centre is kept one radius in from each end.
+ */
+function ppDotCentre_(score, curve, dotWidth) {
+  var r = dotWidth / 2;
+  var f = ppDotFraction_(score);
+  var x = curve.left + r + f * (curve.width - 2 * r);
+  var along = (x - curve.left) / curve.width * PP_SLIDES.CURVE_W;
+  var rUnits = r / curve.width * PP_SLIDES.CURVE_W;   // the dot's radius in curve units
+  var yUnits = Math.min(ppCurveY_(along) + PP_SLIDES.DOT_DROP, PP_SLIDES.CURVE_H - rUnits);
+  var y = yUnits / PP_SLIDES.CURVE_H * curve.height;
+  return { x: x, y: curve.top + y };
+}
 
 function ppIsSlides_(fileId) {
   return DriveApp.getFileById(fileId).getMimeType() === PP_SLIDES.MIME;
@@ -154,7 +211,8 @@ function ppIsSlides_(fileId) {
 function ppRequiredTags_() {
   var tags = ['pp:portrait:box', 'pp:end:title', 'pp:end:text', 'pp:end:note'];
   PPScoring.TRAITS.forEach(function (t) {
-    PPReport.LEVELS.forEach(function (l) { tags.push('pp:curve:' + t + ':' + l, 'pp:seg:' + t + ':' + l); });
+    tags.push('pp:curve:' + t, 'pp:dot:' + t);
+    PPScoring.SCORE_LEVELS.forEach(function (l) { tags.push('pp:seg:' + t + ':' + l); });
   });
   return tags;
 }
@@ -247,20 +305,29 @@ function ppFillSlides_(pres, report, values) {
   report.traits.forEach(function (t) { level[t.code] = t.level; });
   var seen = {};
   items.forEach(function (item) {
-    var m = /^pp:(curve|seg):([OCEAN]):(Low|Medium|High)$/.exec(item.tag);
+    var m = /^pp:seg:([OCEAN]):(Very Low|Low|Medium|High|Very High)$/.exec(item.tag);
     if (m) {
       seen[item.tag] = true;
-      if (level[m[2]] !== m[3]) { item.el.remove(); }
+      if (level[m[1]] !== m[2]) { item.el.remove(); }
     }
   });
   var missing = ppRequiredTags_().filter(function (tag) {
-    return /^pp:(curve|seg):/.test(tag) ? !seen[tag] : !items.some(function (i) { return i.tag === tag; });
+    return /^pp:seg:/.test(tag) ? !seen[tag] : !items.some(function (i) { return i.tag === tag; });
   });
   if (missing.length > 0) {
     throw new Error('The template is missing tagged shape(s): ' + missing.slice(0, 5).join(', '));
   }
   var byTag = {};
   items.forEach(function (i) { if (i.tag) { byTag[i.tag] = i.el; } });
+  report.traits.forEach(function (t) {   // dots: move each to its score
+    var curve = byTag['pp:curve:' + t.code];
+    var dot = byTag['pp:dot:' + t.code];
+    var c = ppDotCentre_(t.score,
+      { left: curve.getLeft(), top: curve.getTop(), width: curve.getWidth(), height: curve.getHeight() },
+      dot.getWidth());
+    dot.setLeft(c.x - dot.getWidth() / 2);
+    dot.setTop(c.y - dot.getHeight() / 2);
+  });
   var box = byTag['pp:portrait:box'];
   var oldHeight = box.getHeight();
   var newHeight = ppPortraitHeightPoints_(report.portrait.text);

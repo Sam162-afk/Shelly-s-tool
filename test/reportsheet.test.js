@@ -2,18 +2,23 @@
 // Report layer on a fake sheet and fake Google services, using synthetic placeholder wording.
 const test = require('node:test');
 const assert = require('node:assert');
-const { PPScoring, PPReport, PP_REPORT, sheetFns } = require('./helpers/load');
+const { PPScoring, PPReport, PP_REPORT, PP_LEVEL_SENTENCES, sheetFns } = require('./helpers/load');
 const { FakeSheet } = require('./helpers/fakeSheet');
 const { FakeGoogle } = require('./helpers/fakeGoogle');
 const { fakeTabs } = require('./helpers/fakeContent');
-const { answersForSums, masterHeaderRow, masterRow } = require('./helpers/builders');
+const { FIRST_ADULT: T, answersForScores, masterHeaderRow, masterRow } = require('./helpers/builders');
 
-const JORDAN = { O: 84, C: 62, E: 46, A: 80, N: 60 };
-const MAYA = { O: 60, C: 88, E: 44, A: 64, N: 40 };
+// Adult first test (120 questions). Jordan: O Very High, C Medium, E Very Low, A High, N Medium.
+const JORDAN = { O: 70, C: 50, E: 30, A: 60, N: 52 };
+const MAYA = { O: 45, C: 70, E: 44, A: 58, N: 30 };
+const W = 7 + 120 + 1;   // form columns: 7 info columns, 120 questions, the counselor-style last column
+const answers = (scores) => answersForScores(T, scores);
+const row = (name, scores) => masterRow(T, name, answers(scores));
+const keys = (scores) => PPScoring.score(answers(scores), T);
 
 function setup({ rows, configured = true, auto = true } = {}) {
-  const data = rows || [masterRow('Jordan R.', answersForSums(JORDAN))];
-  const sheet = new FakeSheet([masterHeaderRow(), ...data], 108);
+  const data = rows || [row('Jordan R.', JORDAN)];
+  const sheet = new FakeSheet([masterHeaderRow(T), ...data], W);
   const g = new FakeGoogle().install(sheet);
   g.setContent(fakeTabs());
   if (configured) {
@@ -43,7 +48,7 @@ test('set up creates a private folder and a placeholder template that only uses 
   // every placeholder is present, and the only static words are her two column names
   const texts = template.paras.map((p) => p.text);
   for (const name of PPReport.placeholderNames()) {
-    if (PPReport.EXTRA_TOKENS.includes(name) || name.startsWith('{{FIRST_NAME') || /^\{\{(OPENING|MAIN_PAIR_TEXT|SECOND_PAIR_TEXT|CLOSING)\}\}$/.test(name)) continue;
+    if (PPReport.EXTRA_TOKENS.includes(name) || /_(LEVEL|SCORE)\}\}$/.test(name) || name.startsWith('{{FIRST_NAME') || /^\{\{(OPENING|MAIN_PAIR_TEXT|SECOND_PAIR_TEXT|CLOSING)\}\}$/.test(name)) continue;
     assert.ok(texts.includes(name), 'template is missing ' + name);
   }
   const staticWords = texts.filter((t) => !t.startsWith('{{'));
@@ -65,7 +70,7 @@ test('set up can be repeated without making a second folder or template', () => 
 
 test('a submitted response gets scored, then a PDF made in the folder and linked in the row', () => {
   const { sheet, g } = setup();
-  const answersBefore = sheet.getRange(2, 1, 1, 108).getValues();
+  const answersBefore = sheet.getRange(2, 1, 1, W).getValues();
   submit(sheet, 2);
 
   assert.strictEqual(cell(sheet, 2, 'PP Scoring Status'), 'OK');
@@ -74,16 +79,22 @@ test('a submitted response gets scored, then a PDF made in the folder and linked
   assert.strictEqual(pdf.kind, 'pdf');
   assert.strictEqual(pdf.name, 'Jordan R. - Peaceful Pathway Self-Discovery Report.pdf');
   assert.strictEqual(pdf.parent, g.live('folder')[0].id);
-  assert.deepStrictEqual(sheet.getRange(2, 1, 1, 108).getValues(), answersBefore); // answers untouched
+  assert.deepStrictEqual(sheet.getRange(2, 1, 1, W).getValues(), answersBefore); // answers untouched
 
+  const k = keys(JORDAN);
+  assert.deepStrictEqual(k.levels, { O: 'Very High', C: 'Medium', E: 'Very Low', A: 'High', N: 'Medium' });
   const lines = pdf.text.split('\n');
   assert.strictEqual(lines.length, 46);
-  assert.deepStrictEqual(lines.slice(0, 9), ['TXT|NAME|O', 'TXT|DEF|O', 'High', 'TXT|LABEL|O|High',
-    'TXT|PARA|O|High', 'Gifts', 'TXT|GIFTS|O|High', 'Growth Edge', 'TXT|EDGE|O|High']);
-  // level line of each trait block (9 lines per block): O High, C Medium, E Low, A High, N Medium
-  assert.deepStrictEqual([2, 11, 20, 29, 38].map((i) => lines[i]), ['High', 'Medium', 'Low', 'High', 'Medium']);
+  assert.deepStrictEqual(lines.slice(0, 9), ['TXT|NAME|O', 'TXT|DEF|O', k.scores.O + ', Very High', 'TXT|LABEL|O|High',
+    PP_LEVEL_SENTENCES['Very High'] + ' TXT|PARA|O|High', 'Gifts', 'TXT|GIFTS|O|High', 'Growth Edge', 'TXT|EDGE|O|High']);
+  // score-and-level line of each trait block (9 lines per block)
+  assert.deepStrictEqual([2, 11, 20, 29, 38].map((i) => lines[i]),
+    ['O', 'C', 'E', 'A', 'N'].map((t) => k.scores[t] + ', ' + k.levels[t]));
+  // Very Low reads the Low wording and gets its own sentence; Medium and High get none
+  assert.strictEqual(lines[22], PP_LEVEL_SENTENCES['Very Low'] + ' TXT|PARA|E|Low');
+  assert.strictEqual(lines[13], 'TXT|PARA|C|Medium');
   assert.strictEqual(lines[45],
-    "Jordan, here's what makes you, you. TXT|PORTRAIT|O(H)+A(H) TXT|PORTRAIT|O(H)+E(L) TXT|CLOSING|O(H)");
+    `Jordan, here's what makes you, you. TXT|PORTRAIT|${k.mainPairKey} TXT|PORTRAIT|${k.secondPairKey} TXT|CLOSING|${k.closingKey}`);
   assert.ok(!pdf.text.includes('{{'));
 
   // only the PDF and the template remain; the working copy is trashed
@@ -91,12 +102,14 @@ test('a submitted response gets scored, then a PDF made in the folder and linked
   assert.strictEqual(g.live('doc').length, 1);
 });
 
-test('the PDF text contains nothing but placeholder tokens, level words, her two labels and the opening', () => {
+test('the PDF text contains nothing but placeholder tokens, score-and-level lines, the two extra sentences, her two labels and the opening', () => {
   const { sheet, g } = setup();
   submit(sheet, 2);
   const lines = fileIn(g, link(sheet, 2)).text.split('\n');
   for (const line of lines) {
-    const ok = /^TXT\|/.test(line) || ['Low', 'Medium', 'High', 'Gifts', 'Growth Edge'].includes(line) ||
+    const ok = /^TXT\|/.test(line) || ['Gifts', 'Growth Edge'].includes(line) ||
+      /^\d+, (Very Low|Low|Medium|High|Very High)$/.test(line) ||
+      Object.values(PP_LEVEL_SENTENCES).some((sentence) => line.startsWith(sentence + ' TXT|PARA|')) ||
       line.startsWith("Jordan, here's what makes you, you. TXT|");
     assert.ok(ok, 'unexpected text in report: ' + line);
   }
@@ -130,14 +143,14 @@ test('re-scoring replaces the report: new PDF, link updated, old PDF in the tras
 });
 
 test('a row that cannot be scored is skipped, and the good rows around it still get reports', () => {
-  const bad = answersForSums(JORDAN); bad[0] = 9;
-  const { sheet, g } = setup({ rows: [masterRow('Jordan R.', answersForSums(JORDAN)), masterRow('Casey T.', bad), masterRow('Maya P.', answersForSums(MAYA))] });
+  const bad = answers(JORDAN); bad[0] = 9;
+  const { sheet, g } = setup({ rows: [row('Jordan R.', JORDAN), masterRow(T, 'Casey T.', bad), row('Maya P.', MAYA)] });
   sheetFns.rescoreAllRows();
   assert.deepStrictEqual([2, 3, 4].map((r) => status(sheet, r)), ['OK', 'SKIPPED: scoring error', 'OK']);
   assert.strictEqual(link(sheet, 3), '');
   assert.strictEqual(g.live('pdf').length, 2);
   assert.strictEqual(fileIn(g, link(sheet, 4)).name, 'Maya P. - Peaceful Pathway Self-Discovery Report.pdf');
-  assert.match(fileIn(g, link(sheet, 4)).text, /TXT\|PORTRAIT\|A\(M\)\+C\(H\)/);
+  assert.ok(fileIn(g, link(sheet, 4)).text.includes('TXT|PORTRAIT|' + keys(MAYA).mainPairKey));
 });
 
 test('a missing content tab flags the row but never undoes the score, and a retry works once it is fixed', () => {
@@ -187,7 +200,7 @@ test('a lock timeout while making the report leaves the row PENDING; the score i
 });
 
 test('a run that runs out of time leaves the remaining rows PENDING for the next run', () => {
-  const rows = [masterRow('Jordan R.', answersForSums(JORDAN)), masterRow('Maya P.', answersForSums(MAYA))];
+  const rows = [row('Jordan R.', JORDAN), row('Maya P.', MAYA)];
   const { sheet, g } = setup({ rows, auto: false });
   sheetFns.rescoreAllRows();
   PP_REPORT.TIME_BUDGET_MS = -1;
@@ -211,7 +224,7 @@ test('wording with a "$" is refused for that row instead of being mangled', () =
 });
 
 test('rows scored before reports were set up get one from "Generate pending reports"; finished ones are left alone', () => {
-  const rows = [masterRow('Jordan R.', answersForSums(JORDAN)), masterRow('Maya P.', answersForSums(MAYA))];
+  const rows = [row('Jordan R.', JORDAN), row('Maya P.', MAYA)];
   const { sheet, g } = setup({ rows, configured: false });
   sheetFns.rescoreAllRows();                     // scorer only: no report columns yet
   assert.strictEqual(colOf(sheet, 'PP Report Status'), 0);
@@ -230,7 +243,7 @@ test('before set up, scoring behaves exactly as before: no report columns, no Dr
   submit(sheet, 2);
   assert.strictEqual(cell(sheet, 2, 'PP Scoring Status'), 'OK');
   assert.strictEqual(colOf(sheet, 'PP Report Status'), 0);
-  assert.strictEqual(sheet.getLastColumn(), 108 + PPScoring.OUTPUT_HEADERS.length);
+  assert.strictEqual(sheet.getLastColumn(), (W) + PPScoring.OUTPUT_HEADERS.length);
 });
 
 test('menu: auto reports can only be switched on after set up, and toggle on and off', () => {
@@ -279,8 +292,9 @@ test('a designed template is filled the same way: any layout, same exact text', 
   doc.getBody().appendParagraph('{{MAIN_PAIR_TEXT}} / {{SECOND_PAIR_TEXT}} / {{CLOSING}} / {{O_LABEL}}');
   g.props.PP_REPORT_TEMPLATE_ID = doc.getId();
   submit(sheet, 2);
+  const k = keys(JORDAN);
   assert.strictEqual(fileIn(g, link(sheet, 2)).text,
-    "Jordan, here's what makes you, you.\nTXT|PORTRAIT|O(H)+A(H) / TXT|PORTRAIT|O(H)+E(L) / TXT|CLOSING|O(H) / TXT|LABEL|O|High");
+    `Jordan, here's what makes you, you.\nTXT|PORTRAIT|${k.mainPairKey} / TXT|PORTRAIT|${k.secondPairKey} / TXT|CLOSING|${k.closingKey} / TXT|LABEL|O|High`);
 });
 
 test('setup check mentions the report setup', () => {

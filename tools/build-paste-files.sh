@@ -9,6 +9,6 @@ build() { # output, label, files...
   { echo "/* Peaceful Pathway scorer: ALL-IN-ONE paste file ($label). Source of truth: src/. */"
     for f in "$@"; do echo; echo "/* ---------------- $f ---------------- */"; cat "src/$f"; done; } > "$out"
 }
-build rehearsal/PP_1_SCORER_ONLY_no_reports.txt "scoring only" Key.js Scoring.js Sheet.js
-build rehearsal/PP_2_SCORER_PLUS_PDF_REPORTS.txt "scoring + PDF reports" Key.js Scoring.js Report.js ReportDoc.js ReportSheet.js Sheet.js
+build rehearsal/PP_1_SCORER_ONLY_no_reports.txt "scoring only" Key.js Norms.js Scoring.js Sheet.js
+build rehearsal/PP_2_SCORER_PLUS_PDF_REPORTS.txt "scoring + PDF reports" Key.js Norms.js Scoring.js Report.js ReportDoc.js ReportSheet.js Sheet.js
 wc -c rehearsal/PP_1_SCORER_ONLY_no_reports.txt rehearsal/PP_2_SCORER_PLUS_PDF_REPORTS.txt

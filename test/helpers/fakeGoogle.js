@@ -60,7 +60,9 @@ class FakeGoogle {
       asShape: () => ({ getText: () => ({ asString: () => e.text }) }),
       remove() { e.removed = true; },
       getHeight: () => e.height, setHeight(h) { e.height = h; return this; },
-      getTop: () => e.top, setTop(t) { e.top = t; return this; }
+      getTop: () => e.top, setTop(t) { e.top = t; return this; },
+      getLeft: () => e.left || 0, setLeft(l) { e.left = l; return this; },
+      getWidth: () => e.width || 0
     });
     return {
       getId: () => f.id,

@@ -7,7 +7,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 const { PPScoring, PPReport } = require('./helpers/load');
-const { answersForSums, masterHeaderRow, masterRow } = require('./helpers/builders');
+const { FIRST_ADULT, answersForScores, scoresForOrder, masterHeaderRow, masterRow } = require('./helpers/builders');
 const { FakeSheet } = require('./helpers/fakeSheet');
 const { FakeGoogle } = require('./helpers/fakeGoogle');
 const { sheetFns } = require('./helpers/load');
@@ -22,9 +22,21 @@ const content = () => PPReport.parseContent({
   closings: fixture['Portrait Closings']
 });
 
-function resultFor(sums) {
-  const r = PPScoring.score(answersForSums(sums));
-  return { levels: r.levels, mainPairKey: r.mainPairKey, secondPairKey: r.secondPairKey, closingKey: r.closingKey };
+// Her workbook's Worked Examples were written for the old three-level scoring. Their wording
+// only depends on each trait's level and the order of the traits, so each example is rebuilt
+// as scores that give the same levels and the same order under the new scoring.
+function scoresForExample(scoresText) {
+  const avg = {}, levels = {};
+  for (const m of scoresText.matchAll(/([OCEAN]) (\d\.\d) \((Low|Medium|High)\)/g)) {
+    avg[m[1]] = parseFloat(m[2]); levels[m[1]] = m[3];
+  }
+  const order = ['O', 'C', 'E', 'A', 'N'].sort((a, b) => avg[b] - avg[a]);
+  return { levels, scores: scoresForOrder(levels, order) };
+}
+
+function resultFor(scores) {
+  const r = PPScoring.score(answersForScores(FIRST_ADULT, scores), FIRST_ADULT);
+  return { levels: r.levels, scores: r.scores, mainPairKey: r.mainPairKey, secondPairKey: r.secondPairKey, closingKey: r.closingKey };
 }
 
 test('her workbook parses: 15 trait rows, 90 portraits, 15 closings', opts, () => {
@@ -39,15 +51,10 @@ test('the five Worked Examples match word for word, including both pair type nam
   const rows = fixture['Worked Examples'].slice(1);
   assert.strictEqual(rows.length, 5);
   for (const [name, scores, mainType, secondType, expected] of rows) {
-    const sums = {};
-    const levels = {};
-    for (const m of scores.matchAll(/([OCEAN]) (\d\.\d) \((Low|Medium|High)\)/g)) {
-      sums[m[1]] = Math.round(parseFloat(m[2]) * 20);
-      levels[m[1]] = m[3];
-    }
-    assert.strictEqual(Object.keys(sums).length, 5, name);
-    const keys = resultFor(sums);
-    assert.deepStrictEqual(keys.levels, levels, name + ' levels');
+    const ex = scoresForExample(scores);
+    assert.strictEqual(Object.keys(ex.levels).length, 5, name);
+    const keys = resultFor(ex.scores);
+    assert.deepStrictEqual(keys.levels, ex.levels, name + ' levels');
     const report = PPReport.assemble(c, { firstName: name, ...keys });
     assert.strictEqual(report.portrait.mainPair.typeName, mainType, name + ' main pair type');
     assert.strictEqual(report.portrait.secondPair.typeName, secondType, name + ' second pair type');
@@ -68,7 +75,6 @@ test('every possible result finds all its text, and every piece is her exact wor
   const perms = (arr) => arr.length <= 1 ? [arr] :
     arr.flatMap((x, i) => perms([...arr.slice(0, i), ...arr.slice(i + 1)]).map((p) => [x, ...p]));
   const order = { Low: 0, Medium: 1, High: 2 };
-  const base = { High: 90, Medium: 60, Low: 30 };
   const lv5 = (() => { const out = []; const go = (acc) => acc.length === 5 ? out.push(acc) : ['Low', 'Medium', 'High'].forEach((l) => go([...acc, l])); go([]); return out; })();
 
   const seen = new Set();
@@ -77,9 +83,7 @@ test('every possible result finds all its text, and every piece is her exact wor
     const levels = { O: lv[0], C: lv[1], E: lv[2], A: lv[3], N: lv[4] };
     for (const perm of perms(['O', 'C', 'E', 'A', 'N'])) {
       if (perm.some((t, i) => i < 4 && order[levels[t]] < order[levels[perm[i + 1]]])) continue;
-      const sums = {};
-      perm.forEach((t, i) => { sums[t] = base[levels[t]] - i; });
-      const keys = resultFor(sums);
+      const keys = resultFor(scoresForOrder(levels, perm));
       const report = PPReport.assemble(c, { firstName: 'Sam', ...keys });
       const p = report.portrait;
 
@@ -105,11 +109,9 @@ test('every possible result finds all its text, and every piece is her exact wor
 test('end to end: each Worked Example submitted as a form response yields a PDF whose portrait is her exact output', opts, () => {
   const examples = fixture['Worked Examples'].slice(1);
   const rows = examples.map(([name, scores]) => {
-    const sums = {};
-    for (const m of scores.matchAll(/([OCEAN]) (\d\.\d) \(/g)) sums[m[1]] = Math.round(parseFloat(m[2]) * 20);
-    return masterRow(name + ' X.', answersForSums(sums));
+    return masterRow(FIRST_ADULT, name + ' X.', answersForScores(FIRST_ADULT, scoresForExample(scores).scores));
   });
-  const sheet = new FakeSheet([masterHeaderRow(), ...rows], 108);
+  const sheet = new FakeSheet([masterHeaderRow(FIRST_ADULT), ...rows], 128);
   const g = new FakeGoogle().install(sheet);
   g.tabs = {
     'Initial Test': new FakeSheet(fixture['Initial Test']),

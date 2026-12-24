@@ -1,6 +1,21 @@
 # Peaceful Pathway scorer
 
-Scores the 100-item Peaceful Pathway Self-Discovery Assessment (student form) **inside the Google Sheet that receives the form responses**. When a response arrives, it writes the trait scores, levels, ranking and report **keys** into columns at the end of the same row.
+> **2026-12-24: rebuilt for Shelly's new tests. Read this section first; where the older sections below mention the 100-item test, 20 items per trait, Low/Medium/High cutoffs or sums, they are out of date.**
+>
+> **What changed (from her Dec 23 update package, "START HERE Sams instructions.pdf"):**
+> - New questions (original IPIP wording). Built so far: **First test, adult (120 questions)** and **First test, student (116 questions, no Liberalism)**. The Deep Dives (14 tests in all) are not built yet; their question files are in the package.
+> - Score per trait = 50 + 10 x (average - mean) / SD, using the mean and SD for that test and group from her `norms.csv`, rounded to a whole number (.5 up) **before** the level is chosen. Levels: below 35 Very Low, 35-44 Low, 45-55 Medium, 56-65 High, above 65 Very High. The sheet gets `PP <trait> Score` and `PP <trait> Level` columns, plus `PP Test`.
+> - Traits are ranked by the rounded score (ties: O, C, E, A, N). The wording tabs only have three levels, so Very Low uses the Low text and Very High the High text (also for portrait keys such as `E(H)`). Very High and Very Low also get one extra sentence in front of the trait paragraph.
+> - The scorer works out which test a sheet holds from its question headers (adult vs student). The old key and 3-level cutoffs are gone.
+> - **Norms and the extra sentences are never typed into code.** `tools/build-data.py` reads her package files and writes `src/Key.js` (the tests) and `src/Norms.js` (norms and sentences). To use new norms, replace `norms.csv` in the package folder and run `python3 tools/build-data.py`, then `sh tools/build-paste-files.sh` and `npm test`.
+> - The package lives in `data/shelly-update-2026-12-23/`, which is **gitignored on purpose** (her files stay out of GitHub). Without it, only the eight test-case checks are skipped; everything else runs.
+> - Reports: student tests are Ride Your Wave! (blue `#014D86`), adult tests Peaceful Pathway (green `#1F5C3E`); the PDF name and the page-1 label follow the test. The Slides template was redesigned: one bell curve per trait with a separate dot the script moves to (score - 20) / 60 across it (clamped inside the curve; 50 is the middle), five bar segments, "score, level" labels (for example "67, Very High"), five curve labels, and the line "A score of 50 is average. Scores are provisional while we gather more data." Rebuild the decks with `tools/slides-template/make_template.py` (see its header) and upload them as Google Slides. **The old templates in Drive will not work** (they lack the `pp:dot:` shapes and five-level bars).
+> - **Checked against all 8 of her test cases?** Five of the eight (the first-test cases) pass exactly: counts, sums, averages, scores and levels. The three Deep Dive cases are skipped until those tests are built.
+> - **Not done by code (form side, Shelly or Sam in Google Forms):** the student counselor statement and Yes/No (it appears at the top of the student form; the answer is saved with the results), the student word definitions (Google Forms has no hover tips; put them in each question's description), no shuffling of question order, and "required" on every question. Not yet run in real Google.
+> - **Open choice to confirm with Shelly:** ranking uses the rounded score, and the second pair's "biggest gap" uses the three-level band (Very High counts as High, Very Low as Low).
+> - Her sequence before anyone else is invited: Shelly, Sam and the two friends retake the first test, and she reviews those reports.
+
+Scores the Peaceful Pathway Self-Discovery Assessment (see above for the current tests) **inside the Google Sheet that receives the form responses**. When a response arrives, it writes the trait scores, levels, ranking and report **keys** into columns at the end of the same row.
 
 It produces keys only. It contains no feedback text and generates none. A later step (not built yet) turns keys into reports using Shelly's approved wording.
 

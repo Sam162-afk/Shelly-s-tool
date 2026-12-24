@@ -1,36 +1,45 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { PP_ITEMS } = require('./helpers/load');
+const { PP_TESTS } = require('./helpers/load');
 
-test('key has 100 items numbered 1-100 in order', () => {
-  assert.strictEqual(PP_ITEMS.length, 100);
-  PP_ITEMS.forEach((item, i) => assert.strictEqual(item.n, i + 1));
+const ADULT = PP_TESTS.first_test_adult;
+const STUDENT = PP_TESTS.first_test_student;
+
+test('each test lists its questions numbered 1..n in order', () => {
+  for (const t of [ADULT, STUDENT]) t.items.forEach((item, i) => assert.strictEqual(item.n, i + 1));
 });
 
-test('each trait has exactly 20 items', () => {
-  for (const t of 'OCEAN') assert.strictEqual(PP_ITEMS.filter((i) => i.trait === t).length, 20);
+test('question counts per trait: adult 24 each; student 24 each except Openness 20', () => {
+  const count = (t, c) => t.items.filter((i) => i.trait === c).length;
+  for (const c of 'OCEAN') assert.strictEqual(count(ADULT, c), 24, 'adult ' + c);
+  for (const c of 'CEAN') assert.strictEqual(count(STUDENT, c), 24, 'student ' + c);
+  assert.strictEqual(count(STUDENT, 'O'), 20);
 });
 
-test('reverse-keyed counts per trait match PP_Scoring_Template_v3 (O7 C8 E8 A9 N8)', () => {
-  const rev = (t) => PP_ITEMS.filter((i) => i.trait === t && i.reverse).length;
-  assert.deepStrictEqual({ O: rev('O'), C: rev('C'), E: rev('E'), A: rev('A'), N: rev('N') },
-                         { O: 7, C: 8, E: 8, A: 9, N: 8 });
+test('Openness is half reverse-keyed in both first tests', () => {
+  const rev = (t, c) => t.items.filter((i) => i.trait === c && i.reverse).length;
+  assert.strictEqual(rev(ADULT, 'O'), 12);
+  assert.strictEqual(rev(STUDENT, 'O'), 10);
 });
 
-test('items follow the N, E, O, A, C rotation', () => {
-  PP_ITEMS.forEach((item, i) => assert.strictEqual(item.trait, 'NEOAC'[i % 5]));
+test('question texts are unique within a test, and every text is non-empty', () => {
+  for (const t of [ADULT, STUDENT]) {
+    assert.strictEqual(new Set(t.items.map((i) => i.text)).size, t.items.length);
+    assert.ok(t.items.every((i) => i.text.trim() !== ''));
+  }
 });
 
-test('spot checks against the workbook', () => {
-  const item = (n) => PP_ITEMS[n - 1];
-  assert.deepStrictEqual([item(1).trait, item(1).reverse], ['N', false]);
-  assert.deepStrictEqual([item(8).trait, item(8).reverse], ['O', true]);   // "I seldom daydream..."
-  assert.deepStrictEqual([item(39).trait, item(39).reverse], ['A', true]); // "...ways around rules..."
-  assert.deepStrictEqual([item(98).trait, item(98).reverse], ['O', false]);
-  assert.deepStrictEqual([item(100).trait, item(100).reverse], ['C', false]);
+test('norm lookup names exist for each test in the norms file', () => {
+  const { PP_NORMS } = require('./helpers/load');
+  for (const t of [ADULT, STUDENT]) {
+    for (const c of 'OCEAN') assert.ok(PP_NORMS[t.normTest][t.normGroup][c].sd > 0, t.id + ' ' + c);
+  }
 });
 
-test('item texts are unique', () => {
-  assert.strictEqual(new Set(PP_ITEMS.map((i) => i.text)).size, 100);
+test('spot checks against the package question files', () => {
+  const item = (t, n) => t.items[n - 1];
+  assert.deepStrictEqual([item(ADULT, 1).trait, item(ADULT, 1).reverse, item(ADULT, 1).text], ['N', false, 'I worry about things.']);
+  assert.deepStrictEqual([item(ADULT, 9).trait, item(ADULT, 9).reverse], ['A', true]);
+  assert.strictEqual(item(ADULT, 28).facet, 'Liberalism');
 });
